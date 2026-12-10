@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PracticeEngine, type PracticeOptions, type RunResult } from '../engine/PracticeEngine';
+import { click, playNote } from '../engine/audio';
+import type { LightDriver } from '../lights/LightDriver';
+import type { RunRecord } from '../store/library';
+import { measureCount, type Song } from '../songs/types';
+import { transposeSong, semitonesBetween } from '../songs/transpose';
+import { chordChartSong, type ChartStyle } from '../songs/chordChart';
+import { transposeKey } from '../songs/chords';
+import { ChordChart, chordIndexAt } from './ChordChart';
+import type { Lesson } from '../course/lessons';
+import { FallingNotes, type FallingNotesHandle } from './FallingNotes';
+import { Keyboard, type KeyMark } from './Keyboard';
+
+interface Props {
+  song: Song;
+  startNote: number;
+  pressed: ReadonlySet<number>;
+  subscribeNotes(fn: (note: number, on: boolean) => void): () => void;
+  onKeyDown(note: number): void;
+  onKeyUp(note: number): void;
+  driver: LightDriver;
+  hasOutput: boolean;
+  soundOn: boolean;
+  history: RunRecord[];
+  onRun(record: RunRecord): void;
+  onBack(): void;
+  backLabel?: string;
+  /** Computer-keyboard letters to print on the keys (when no piano is connected). */
+  keyLabels?: ReadonlyMap<number, string>;
+  /** When set, the view runs a course lesson: options are fixed and extra guidance is shown. */
+  lesson?: Lesson;
+  /** Whether the lesson's flashing keys are still on (first few runs). */
+  flashOn?: boolean;
+}
+
+const DEFAULT_OPTS: PracticeOptions = { mode: 'wait', hands: 'right', tempo: 70, loop: null };
+
+const MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+
+export function PracticeView(p: Props) {
+  const hasChords = !!p.song.chords?.length;
+  const chartOnly = p.song.notes.length === 0;
+  const [transpose, setTranspose] = useState(0);
+  const [chartMode, setChartMode] = useState(chartOnly);
+  const lesson = p.lesson;
+  const [chartStyle, setChartStyle] = useState<ChartStyle>('pad');
+  const [chordIdx, setChordIdx] = useState(-1);
+  const song = useMemo(() => {
+    const t = transposeSong(p.song, transpose);
+    return chartMode && hasChords ? chordChartSong(t, chartStyle) : t;
+  }, [p.song, transpose, chartMode, chartStyle, hasChords]);
+
+  const [opts, setOpts] = useState<PracticeOptions>(lesson?.options ?? DEFAULT_OPTS);
+  const [playing, setPlaying] = useState(false);
+  const [metronome, setMetronome] = useState(!!lesson?.metronome);
+  const [fingers, setFingers] = useState<Map<number, string>>(new Map());
+  const [loopOn, setLoopOn] = useState(false);
+  const [loopFrom, setLoopFrom] = useState(1);
+  const [loopTo, setLoopTo] = useState(Math.min(4, measureCount(song)));
+  const [marks, setMarks] = useState<Map<number, KeyMark>>(new Map());
+  const [live, setLive] = useState<RunResult>({ accuracy: 0, hits: 0, misses: 0, wrong: 0 });
+  const [lastRun, setLastRun] = useState<RunResult | null>(null);
+  const canvas = useRef<FallingNotesHandle>(null);
+
+  // Refs so the animation loop and engine callbacks always see current values.
+  const cfg = useRef({ metronome, soundOn: p.soundOn, opts, onRun: p.onRun });
+  cfg.current = { metronome, soundOn: p.soundOn, opts, onRun: p.onRun };
+
+  const engine = useMemo(
+    () =>
+      new PracticeEngine(song, cfg.current.opts, {
+        onBeat: (b) => cfg.current.metronome && click(b === 0),
+        onAutoplay: (n) =>
+          cfg.current.soundOn && playNote(n.pitch, (n.lengthBeats * 60) / (song.bpm * (cfg.current.opts.tempo / 100)), 60),
+        onRunComplete: (r) => {
+          setLastRun(r);
+          const o = cfg.current.opts;
+          cfg.current.onRun({
+            songId: p.song.id,
+            date: new Date().toISOString(),
+            accuracy: r.accuracy,
+            hands: o.hands,
+            mode: o.mode,
+            tempo: o.tempo,
+          });
+        },
+      }),
+    [song],
+  );
+
+  useEffect(() => {
+    engine.setOptions(opts);
+    lit.current = new Map(); // forces the next frame to redraw marks and lights from scratch
+    if (p.hasOutput) {
+      try {
+        p.driver.clearAll();
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [engine, opts]);
+
+  useEffect(() => {
+    setOpts((o) => ({ ...o, loop: loopOn ? { from: Math.min(loopFrom, loopTo), to: Math.max(loopFrom, loopTo) } : null }));
+  }, [loopOn, loopFrom, loopTo]);
+
+  useEffect(() => p.subscribeNotes((note, on) => on && engine.noteOn(note)), [engine, p.subscribeNotes]);
+
+  // Animation loop: advance engine, draw, and sync the upcoming-key lights.
+  const lit = useRef(new Map<number, KeyMark>());
+  const previewBeats = lesson?.previewBeats ?? 0;
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let frame = 0;
+    const loop = (now: number) => {
+      engine.tick(Math.min(now - last, 100));
+      last = now;
+      canvas.current?.draw(engine);
+
+      const up = engine.upcoming();
+      const next = new Map<number, KeyMark>();
+      if (previewBeats) for (const n of engine.preview(previewBeats)) next.set(n.pitch, 'preview');
+      for (const n of up) next.set(n.pitch, n.tag === 'hold' ? 'hold' : n.hand);
+      if (!sameMap(next, lit.current)) {
+        if (p.hasOutput) {
+          try {
+            for (const k of lit.current.keys()) if (!next.has(k)) p.driver.clearKey(k);
+            for (const [k, m] of next) if (lit.current.get(k) !== m) p.driver.lightKey(k, LIGHT_COLOR[m]);
+          } catch {
+            /* output went away; the Device tab shows status */
+          }
+        }
+        lit.current = next;
+        setMarks(new Map(next));
+        setFingers(new Map(up.filter((n) => n.finger).map((n) => [n.pitch, String(n.finger)])));
+      }
+      if (++frame % 10 === 0) setLive(engine.score);
+      setChordIdx(chordIndexAt(engine.song, engine.position));
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (p.hasOutput) {
+        try {
+          p.driver.clearAll();
+        } catch {
+          /* ignore */
+        }
+      }
+      lit.current = new Map();
+    };
+  }, [engine, p.driver, p.hasOutput]);
+
+  const toggle = () => {
+    engine.playing = !engine.playing;
+    setPlaying(engine.playing);
+  };
+  const restart = () => {
+    engine.restart();
+    setLastRun(null);
+  };
+
+  // space = play/pause
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+        e.preventDefault();
+        toggle();
+      }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  });
+
+  const measures = measureCount(song);
+  const effectiveBpm = Math.round((song.bpm * opts.tempo) / 100);
+  const keyList = p.song.key?.endsWith('m') ? MINOR_KEYS : MAJOR_KEYS;
+  const runs = p.history.filter((r) => r.songId === p.song.id).slice(-5).reverse();
+
+  return (
+    <div className="practice">
+      <div className="toolbar">
+        <button onClick={p.onBack}>← {p.backLabel ?? 'Library'}</button>
+        <strong className="song-title">{p.song.title}{song.key ? ` (${song.key})` : ''}</strong>
+        <button className="primary" onClick={toggle}>{playing ? 'Pause' : 'Play'} (space)</button>
+        <button onClick={restart}>Restart</button>
+        {!lesson && <><Seg
+          value={opts.hands}
+          options={[['right', 'Right'], ['left', 'Left'], ['both', 'Both']]}
+          onChange={(hands) => setOpts({ ...opts, hands })}
+        />
+        <Seg
+          value={opts.mode}
+          options={[['wait', 'Wait'], ['follow', 'Follow']]}
+          onChange={(mode) => setOpts({ ...opts, mode })}
+        /></>}
+        {lesson && (
+          <span className="hint">
+            {opts.hands === 'both' ? 'Both hands' : opts.hands === 'right' ? 'Right hand' : 'Left hand'} ·{' '}
+            {opts.mode === 'wait' ? 'waits for you' : 'keeps time'}
+          </span>
+        )}
+      </div>
+      <div className="toolbar">
+        <label className="inline">
+          Tempo {opts.tempo}% ({effectiveBpm} bpm)
+          <input type="range" min={20} max={150} step={5} value={opts.tempo} onChange={(e) => setOpts({ ...opts, tempo: Number(e.target.value) })} />
+        </label>
+        <label className="inline">
+          <input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Metronome
+        </label>
+        <label className="inline">
+          <input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} /> Loop measures
+          <input type="number" min={1} max={measures} value={loopFrom} onChange={(e) => setLoopFrom(clampInt(e.target.value, 1, measures))} />
+          to
+          <input type="number" min={1} max={measures} value={loopTo} onChange={(e) => setLoopTo(clampInt(e.target.value, 1, measures))} />
+          <span className="hint">of {measures}</span>
+        </label>
+      </div>
+
+      {!lesson && <div className="toolbar">
+        <label className="inline">
+          Transpose
+          <button onClick={() => setTranspose((t) => Math.max(-11, t - 1))}>−</button>
+          <span className="mono">{transpose > 0 ? `+${transpose}` : transpose}</span>
+          <button onClick={() => setTranspose((t) => Math.min(11, t + 1))}>+</button>
+        </label>
+        {p.song.key && (
+          <label className="inline">
+            Key {p.song.key} →
+            <select
+              value={song.key ?? ''}
+              onChange={(e) => setTranspose(semitonesBetween(p.song.key!, e.target.value))}
+            >
+              {keyList.map((k) => (
+                <option key={k} value={transposeKey(k, 0)}>{k}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {hasChords && (
+          <>
+            <label className="inline">
+              <input type="checkbox" checked={chartMode} disabled={chartOnly} onChange={(e) => setChartMode(e.target.checked)} />
+              Chord-chart mode
+            </label>
+            {chartMode && (
+              <Seg<ChartStyle>
+                value={chartStyle}
+                options={[['pad', 'Hold chords'], ['pulse', 'Play on each beat']] as [ChartStyle, string][]}
+                onChange={setChartStyle}
+              />
+            )}
+          </>
+        )}
+      </div>}
+
+      {hasChords && (chartMode || p.song.chart || lesson) && <ChordChart song={song} current={chordIdx} />}
+
+      <FallingNotes ref={canvas} startNote={p.startNote} />
+      <Keyboard
+        startNote={p.startNote}
+        pressed={p.pressed}
+        marks={marks}
+        fingers={new Map([...Object.entries(lesson?.staticFingers ?? {}).map(([k, v]) => [Number(k), v] as [number, string]), ...fingers])}
+        flash={p.flashOn && lesson?.flash ? new Set(lesson.flash) : undefined}
+        keyLabels={p.keyLabels}
+        onKeyDown={p.onKeyDown}
+        onKeyUp={p.onKeyUp}
+      />
+
+      <div className="score-row">
+        <span>
+          This run: <b>{pct(live.accuracy)}</b> · {live.hits} hit · {live.misses} missed · {live.wrong} wrong
+        </span>
+        {lastRun && <span className="ok">Last run: {pct(lastRun.accuracy)}</span>}
+        {runs.length > 0 && (
+          <span className="hint">
+            Recent: {runs.map((r) => `${pct(r.accuracy)} (${r.hands[0].toUpperCase()}, ${r.tempo}%)`).join(' · ')}
+          </span>
+        )}
+      </div>
+      <p className="hint">
+        No keyboard? Play with the computer keys printed on the piano: home row A–' = white keys, W E T Y U O P = black keys,
+        Z / X = octave down / up. Turn on Split for left-hand notes on 1–8. Blue = right hand, green = left hand.
+      </p>
+    </div>
+  );
+}
+
+function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange(v: T): void }) {
+  return (
+    <div className="seg">
+      {options.map(([v, label]) => (
+        <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const LIGHT_COLOR: Record<KeyMark, string> = { R: 'blue', L: 'green', hold: 'blue', preview: 'white', lit: 'white' };
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const clampInt = (s: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(s) || lo)));
+function sameMap<K, V>(a: Map<K, V>, b: Map<K, V>) {
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
+}

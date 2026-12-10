@@ -1,0 +1,97 @@
+# Worship Piano Trainer
+
+Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
+
+**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Still to do: confirm the light protocol once the keyboard arrives, the other built-in hymns, and record mode.
+
+## Setup
+
+You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
+
+### Windows
+1. Install Node.js LTS from nodejs.org (accept the defaults).
+2. Plug the keyboard in by USB-C. Windows installs the class-compliant MIDI driver on its own.
+3. In PowerShell, from this folder:
+   ```
+   npm install
+   npm run dev
+   ```
+   Note: on Windows only one app can open a MIDI port at a time. Close POP Piano, DAWs, etc. first.
+
+### macOS
+1. Install Node.js LTS (nodejs.org installer or `brew install node`).
+2. Plug the keyboard in by USB-C. It should show up in **Audio MIDI Setup → Window → Show MIDI Studio**.
+3. In Terminal, from this folder:
+   ```
+   npm install
+   npm run dev
+   ```
+
+### Other commands
+- `npm run build` then `npm start` — run the production build without the dev server.
+- `npm run typecheck` — TypeScript check only.
+
+## Using it
+The app has four tabs: **Course**, **Library**, **Practice** and **Keyboard setup**.
+
+### Without a keyboard
+You can practice before the keyboard arrives by playing with the computer keys, laid out like GarageBand's Musical Typing. The letters print on the on-screen keys whenever no piano is connected.
+
+- Home row `A S D F G H J K L ; '` = white keys, from C up to the F an octave and a half higher (C4–F5 by default).
+- `W E` `T Y U` `O P` = the black keys in between.
+- `Z` / `X` = shift the range down / up an octave. There are buttons in the header too.
+- **Split** (header checkbox): number keys `1`–`8` play left-hand white keys C3–C4, so you can play bass notes and right-hand chords together.
+
+You can also click the on-screen keys. The **Sound** checkbox plays notes through the computer speakers. Many laptop keyboards can't register more than 3–6 keys at once, so big chords may drop a note.
+
+### Course
+Nine guided lessons, from finding middle C to playing Amazing Grace with left-hand roots and chord changes:
+
+1. Keyboard map: light every C (then F, D, …, F#, Bb); each key clears as you press it.
+2. Finger numbers: C position, C to G up and down, with finger numbers on the keys.
+3. G major scale with thumb-under fingering; F# flashes for the first three runs.
+4. Building a chord: root, third, fifth, then the whole G, D, Em and C shapes.
+5. Inversions: C, G/B, Em, D in close position. Purple keys are shared with the previous chord, so those fingers stay put.
+6. Left hand roots: right-hand chord (blue) with left-hand root (green), then octaves.
+7. Rhythm patterns: pads, quarter-note pulse, eighth notes. Follow mode with the metronome on.
+8. Number system: 1-5-6-4 in G, then C, then D.
+9. Capstone: Amazing Grace in G, with the next left-hand change lit one beat early.
+
+A lesson passes when your last three runs average 90% or better, which unlocks the next one. Progress is saved in `course.json`.
+
+### Library
+- Built-in songs (Amazing Grace for now) plus your imported songs.
+- **Import song…** accepts:
+  - **MIDI** (`.mid`): assign each track to right hand, left hand, split at middle C, or ignore. By default track 1 is the right hand and track 2 the left; a single track is split at middle C.
+  - **MusicXML** (`.musicxml`, `.xml`, `.mxl`): a piano grand staff maps staff 1 to the right hand and staff 2 to the left. Tempo, key, pickup measure, ties and chord symbols are read. Repeats are not expanded; the score is read straight through.
+  - **Chord charts**: ChordPro (`.cho`, `[G]inline` chords, `{title:}`, `{key:}`, `{tempo:}`, `{time:}`) or plain chords-over-lyrics `.txt`. There's no timing in a chord chart, so each chord gets one measure; add `{beats_per_chord: 2}` to change that.
+  - PDF sheet music: convert it first with MuseScore's PDF import (or Audiveris), then export MusicXML.
+- Shows last practiced date and best accuracy per song. Songs are saved in `library.json` and runs in `history.json`, next to `settings.json`.
+
+### Practice
+- Falling notes (blue = right hand, green = left hand) with measure numbers and chord symbols, and the upcoming keys highlighted on screen and sent to the light driver.
+- **Wait** mode stops until you play the right notes. **Follow** mode keeps tempo and scores hits within about a third of a beat.
+- Right / Left / Both hands. The hand you aren't practicing plays automatically if sound is on.
+- Tempo slider (20–150%), metronome, and loop a measure range. Space bar plays and pauses.
+- **Transpose** by semitone or pick a target key. Notes, chord symbols and the chart all move.
+- **Chord-chart mode** (for any song with chord symbols): plays a chord shape per chord symbol, right-hand close voicing (blue) plus left-hand bass (green). Voicings use inversions so the hand moves as little as possible. *Hold chords* or *Play on each beat*. The chart shows lyrics with the current chord highlighted.
+- Accuracy = hits ÷ (hits + missed + wrong notes). Each completed run (or loop pass) is saved.
+
+### Keyboard setup
+- **Connect:** pick the keyboard's input and output. The choice is saved to `settings.json` in the app's user-data folder (`%APPDATA%\worship-piano-trainer` on Windows, `~/Library/Application Support/worship-piano-trainer` on macOS) and the app reconnects automatically when the keyboard is unplugged and replugged (matched by id, then by name).
+- **On-screen keyboard:** 48 keys from the chosen lowest key (default C3). Pressed keys turn blue; keys lit by the app show a yellow dot. Click a key to toggle its light.
+- **MIDI monitor:** every incoming (and sent) message, hex plus a decoded description, with timestamps.
+- **Light test bench:** note-on/off for any key, channel and velocity; *Try all channels* (note-on on channels 1–16 at once — the design doc's first test); a 48-key sweep on one channel; and a raw hex box that accepts SysEx.
+
+## Finding the light protocol
+Follow the steps in the design doc and record what you learn in `lights.md`. When it's known, add a driver in `src/lights/` that implements `LightDriver` (`lightKey`, `clearKey`, `clearAll`) and swap it in for `NoteOnDriver` in `src/ui/App.tsx`.
+
+## Code layout
+| Folder | Job |
+| --- | --- |
+| `electron/` | Main process: window, Web MIDI + SysEx permissions, settings file I/O |
+| `src/midi/` | Port discovery, input events, output send, reconnect; message helpers |
+| `src/lights/` | `LightDriver` interface and `NoteOnDriver` |
+| `src/ui/` | React components |
+| `src/store/` | Settings persistence |
+| `src/songs/`, `src/engine/` | Stubs with TODOs for milestones 3–4 |
