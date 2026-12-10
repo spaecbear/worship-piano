@@ -1,6 +1,8 @@
-# songs/ — TODO (milestone 3+)
+# songs/
 
-- Internal format: `{ pitch, startBeat, lengthBeats, hand: 'L' | 'R' }[]` plus tempo map, time signature, key, measures.
-- MIDI import with `@tonejs/midi`; hand mapping from tracks/channels (track 1 = right, track 2 = left by default, editable on import).
-- Later: MusicXML (.musicxml/.mxl, staves → hands, chord symbols) and ChordPro (.cho/.txt) for chord-chart mode.
-- Record mode: capture keyboard input and save as MIDI.
+- `types.ts`: internal song format (notes with pitch, start beat, length, hand; chord symbols; chart lines).
+- Importers produce an `ImportDraft` (`draft.ts`) that the import dialog maps to hands: `midiImport.ts`, `musicXmlImport.ts`, `chordProImport.ts`; `importFile.ts` picks by extension.
+- `chords.ts`: chord symbol parsing, transposing, voicing. `chordChart.ts`: chord-chart mode notes. `transpose.ts`.
+- `builtin.ts`: public-domain songs that ship with the app.
+
+TODO: the other built-in hymns, record mode (play a song on the keyboard and save it as MIDI), expanding MusicXML repeats.

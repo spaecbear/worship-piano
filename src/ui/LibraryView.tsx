@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import type { RunRecord } from '../store/library';
-import { buildSong, defaultHands, parseMidi, type MidiDraft } from '../songs/midiImport';
-import type { Hand, Song } from '../songs/types';
+import { buildSong, type HandChoice, type ImportDraft } from '../songs/draft';
+import { IMPORT_ACCEPT, importFile } from '../songs/importFile';
+import type { Song } from '../songs/types';
 import { noteName } from '../midi/messages';
 
 interface Props {
@@ -14,14 +15,14 @@ interface Props {
 
 export function LibraryView({ songs, history, onOpen, onAdd, onDelete }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<MidiDraft | null>(null);
+  const [draft, setDraft] = useState<ImportDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function onFile(f: File | undefined) {
     if (!f) return;
     setError(null);
     try {
-      setDraft(parseMidi(await f.arrayBuffer(), f.name));
+      setDraft(await importFile(f));
     } catch (e) {
       setError(`Could not read ${f.name}: ${(e as Error).message}`);
     }
@@ -32,8 +33,9 @@ export function LibraryView({ songs, history, onOpen, onAdd, onDelete }: Props) 
     <div className="library">
       <div className="toolbar">
         <h2>Song library</h2>
-        <button className="primary" onClick={() => fileInput.current?.click()}>Import MIDI…</button>
-        <input ref={fileInput} type="file" accept=".mid,.midi" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <button className="primary" onClick={() => fileInput.current?.click()}>Import song…</button>
+        <input ref={fileInput} type="file" accept={IMPORT_ACCEPT} hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <span className="hint">MIDI, MusicXML (.musicxml/.mxl) or chord chart (ChordPro .cho / chords-over-lyrics .txt)</span>
         {error && <span className="warn">{error}</span>}
       </div>
       {draft && (
@@ -66,7 +68,7 @@ export function LibraryView({ songs, history, onOpen, onAdd, onDelete }: Props) 
               <tr key={s.id}>
                 <td>
                   <button className="link" onClick={() => onOpen(s)}>{s.title}</button>
-                  {s.source === 'builtin' && <span className="tag">built in</span>}
+                  <span className="tag">{SOURCE_LABEL[s.source]}</span>
                 </td>
                 <td>{s.key ?? '—'}</td>
                 <td>{s.bpm} bpm</td>
@@ -87,13 +89,21 @@ export function LibraryView({ songs, history, onOpen, onAdd, onDelete }: Props) 
   );
 }
 
-const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db'];
+const SOURCE_LABEL: Record<Song['source'], string> = {
+  builtin: 'built in',
+  midi: 'MIDI',
+  musicxml: 'MusicXML',
+  chordpro: 'chord chart',
+};
 
-function ImportDialog({ draft, onCancel, onSave }: { draft: MidiDraft; onCancel(): void; onSave(s: Song): void }) {
+const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Am', 'Em', 'Bm', 'Dm', 'Gm', 'F#m'];
+
+function ImportDialog({ draft, onCancel, onSave }: { draft: ImportDraft; onCancel(): void; onSave(s: Song): void }) {
   const [title, setTitle] = useState(draft.title);
-  const [key, setKey] = useState('');
-  const [hands, setHands] = useState(defaultHands(draft));
-  const anyAssigned = hands.some(Boolean);
+  const [key, setKey] = useState(draft.key ?? '');
+  const [hands, setHands] = useState<HandChoice[]>(draft.defaultHands);
+  const canSave = hands.some(Boolean) || !!draft.chords?.length;
+  const keyOptions = draft.key && !KEYS.includes(draft.key) ? [draft.key, ...KEYS] : KEYS;
 
   return (
     <section className="panel dialog">
@@ -107,7 +117,7 @@ function ImportDialog({ draft, onCancel, onSave }: { draft: MidiDraft; onCancel(
           Key
           <select value={key} onChange={(e) => setKey(e.target.value)}>
             <option value="">—</option>
-            {KEYS.map((k) => (
+            {keyOptions.map((k) => (
               <option key={k}>{k}</option>
             ))}
           </select>
@@ -116,8 +126,20 @@ function ImportDialog({ draft, onCancel, onSave }: { draft: MidiDraft; onCancel(
           Tempo
           <span>{draft.bpm} bpm, {draft.beatsPerMeasure} beats/measure</span>
         </label>
+        {!!draft.chords?.length && (
+          <label>
+            Chord symbols
+            <span>{draft.chords.length} ({[...new Set(draft.chords.map((c) => c.name))].slice(0, 8).join(' ')}…)</span>
+          </label>
+        )}
       </div>
-      <table className="songs">
+      {draft.source === 'chordpro' && (
+        <p className="hint">
+          Chord charts have no melody or timing: each chord gets one measure and plays in chord-chart mode. Add
+          {' {beats_per_chord: 2}'} to the file to change that.
+        </p>
+      )}
+      {draft.tracks.length > 0 && <table className="songs">
         <thead>
           <tr>
             <th>Track</th>
@@ -129,7 +151,7 @@ function ImportDialog({ draft, onCancel, onSave }: { draft: MidiDraft; onCancel(
         <tbody>
           {draft.tracks.map((t, i) => (
             <tr key={i}>
-              <td>{t.name} <span className="hint">ch {t.channel}</span></td>
+              <td>{t.name} <span className="hint">{t.detail}</span></td>
               <td>{t.noteCount}</td>
               <td>{noteName(t.lowest)}–{noteName(t.highest)}</td>
               <td>
@@ -137,7 +159,7 @@ function ImportDialog({ draft, onCancel, onSave }: { draft: MidiDraft; onCancel(
                   value={hands[i] ?? ''}
                   onChange={(e) => {
                     const next = [...hands];
-                    next[i] = (e.target.value || null) as Hand | 'split' | null;
+                    next[i] = (e.target.value || null) as HandChoice;
                     setHands(next);
                   }}
                 >
@@ -150,12 +172,12 @@ function ImportDialog({ draft, onCancel, onSave }: { draft: MidiDraft; onCancel(
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
       <div className="buttons">
         <button
           className="primary"
-          disabled={!anyAssigned || !title.trim()}
-          onClick={() => onSave({ ...buildSong(draft, hands, title.trim()), key: key || undefined })}
+          disabled={!canSave || !title.trim()}
+          onClick={() => onSave(buildSong(draft, hands, title.trim(), key || undefined))}
         >
           Add to library
         </button>

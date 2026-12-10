@@ -12,10 +12,20 @@ export interface ChordSymbol {
   name: string; // e.g. "G", "D/F#", "Em"
 }
 
+/** A chord chart line for display: lyric text with chords placed at character columns. */
+export interface ChartLine {
+  heading?: string;
+  lyric: string;
+  /** index = position in song.chords, so the current chord can be highlighted */
+  chords: { name: string; col: number; index: number }[];
+}
+
+export type SongSource = 'builtin' | 'midi' | 'musicxml' | 'chordpro';
+
 export interface Song {
   id: string;
   title: string;
-  source: 'builtin' | 'midi';
+  source: SongSource;
   bpm: number;
   beatsPerMeasure: number;
   /** Beat at which measure 1 starts (non-zero when there is a pickup). */
@@ -23,6 +33,7 @@ export interface Song {
   key?: string;
   notes: SongNote[];
   chords?: ChordSymbol[];
+  chart?: ChartLine[];
   /** For imported songs: hand assigned to each source track, so it can be re-edited. */
   trackHands?: (Hand | null)[];
   addedAt: string;

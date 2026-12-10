@@ -2,7 +2,7 @@
 
 Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
 
-**Status:** milestones 1–5 are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library. Next: 6 (chord charts, transpose, MusicXML) and 7 (introduction course).
+**Status:** milestones 1–6 are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras. Next: 7 (introduction course).
 
 ## Setup
 
@@ -38,8 +38,12 @@ The app has three tabs: **Library**, **Practice** and **Keyboard setup**.
 You can practice before the keyboard arrives. Play with the computer keys: the bottom row `Z S X D C V G B H N J M ,` is C3–C4, and the top row `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P` is C4–E5. You can also click the on-screen keys. The **Sound** checkbox plays notes through the computer speakers.
 
 ### Library
-- Built-in songs (Amazing Grace for now) plus your imported MIDI files.
-- **Import MIDI…** lets you set the title and key and assign each track to right hand, left hand, split at middle C, or ignore. By default track 1 is the right hand and track 2 the left; a single track is split at middle C.
+- Built-in songs (Amazing Grace for now) plus your imported songs.
+- **Import song…** accepts:
+  - **MIDI** (`.mid`): assign each track to right hand, left hand, split at middle C, or ignore. By default track 1 is the right hand and track 2 the left; a single track is split at middle C.
+  - **MusicXML** (`.musicxml`, `.xml`, `.mxl`): a piano grand staff maps staff 1 to the right hand and staff 2 to the left. Tempo, key, pickup measure, ties and chord symbols are read. Repeats are not expanded; the score is read straight through.
+  - **Chord charts**: ChordPro (`.cho`, `[G]inline` chords, `{title:}`, `{key:}`, `{tempo:}`, `{time:}`) or plain chords-over-lyrics `.txt`. There's no timing in a chord chart, so each chord gets one measure; add `{beats_per_chord: 2}` to change that.
+  - PDF sheet music: convert it first with MuseScore's PDF import (or Audiveris), then export MusicXML.
 - Shows last practiced date and best accuracy per song. Songs are saved in `library.json` and runs in `history.json`, next to `settings.json`.
 
 ### Practice
@@ -47,6 +51,8 @@ You can practice before the keyboard arrives. Play with the computer keys: the b
 - **Wait** mode stops until you play the right notes. **Follow** mode keeps tempo and scores hits within about a third of a beat.
 - Right / Left / Both hands. The hand you aren't practicing plays automatically if sound is on.
 - Tempo slider (20–150%), metronome, and loop a measure range. Space bar plays and pauses.
+- **Transpose** by semitone or pick a target key. Notes, chord symbols and the chart all move.
+- **Chord-chart mode** (for any song with chord symbols): plays a chord shape per chord symbol, right-hand close voicing (blue) plus left-hand bass (green). Voicings use inversions so the hand moves as little as possible. *Hold chords* or *Play on each beat*. The chart shows lyrics with the current chord highlighted.
 - Accuracy = hits ÷ (hits + missed + wrong notes). Each completed run (or loop pass) is saved.
 
 ### Keyboard setup

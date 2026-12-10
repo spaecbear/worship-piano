@@ -85,3 +85,16 @@ table.songs td { padding: 8px; border-bottom: 1px solid #23262f; }
 td.actions { display: flex; gap: 6px; justify-content: flex-end; }
 .tag { margin-left: 8px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 1px 7px; }
 .dialog { border-color: var(--accent); }
+.mono { font-family: ui-monospace, monospace; min-width: 2.5ch; text-align: center; }
+.chart {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
+  max-height: 190px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 14px;
+}
+.chart-line { margin-bottom: 6px; }
+.chart-heading { color: var(--muted); font-family: system-ui; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 6px; }
+.chord-row { position: relative; height: 1.4em; }
+.chord-row .chord { position: absolute; }
+.chord { color: #ffe27a; font-weight: 700; padding: 0 2px; border-radius: 3px; }
+.chord.now { background: #ffe27a; color: #14161c; }
+.lyric { white-space: pre; }
+.chart.strip { display: flex; flex-wrap: wrap; gap: 6px 14px; }

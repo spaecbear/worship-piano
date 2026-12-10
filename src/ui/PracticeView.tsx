@@ -4,6 +4,10 @@ import { click, playNote } from '../engine/audio';
 import type { LightDriver } from '../lights/LightDriver';
 import type { RunRecord } from '../store/library';
 import { measureCount, type Hand, type Song } from '../songs/types';
+import { transposeSong, semitonesBetween } from '../songs/transpose';
+import { chordChartSong, type ChartStyle } from '../songs/chordChart';
+import { transposeKey } from '../songs/chords';
+import { ChordChart, chordIndexAt } from './ChordChart';
 import { FallingNotes, type FallingNotesHandle } from './FallingNotes';
 import { Keyboard, type KeyMark } from './Keyboard';
 
@@ -24,13 +28,27 @@ interface Props {
 
 const DEFAULT_OPTS: PracticeOptions = { mode: 'wait', hands: 'right', tempo: 70, loop: null };
 
+const MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+
 export function PracticeView(p: Props) {
+  const hasChords = !!p.song.chords?.length;
+  const chartOnly = p.song.notes.length === 0;
+  const [transpose, setTranspose] = useState(0);
+  const [chartMode, setChartMode] = useState(chartOnly);
+  const [chartStyle, setChartStyle] = useState<ChartStyle>('pad');
+  const [chordIdx, setChordIdx] = useState(-1);
+  const song = useMemo(() => {
+    const t = transposeSong(p.song, transpose);
+    return chartMode && hasChords ? chordChartSong(t, chartStyle) : t;
+  }, [p.song, transpose, chartMode, chartStyle, hasChords]);
+
   const [opts, setOpts] = useState<PracticeOptions>(DEFAULT_OPTS);
   const [playing, setPlaying] = useState(false);
   const [metronome, setMetronome] = useState(false);
   const [loopOn, setLoopOn] = useState(false);
   const [loopFrom, setLoopFrom] = useState(1);
-  const [loopTo, setLoopTo] = useState(Math.min(4, measureCount(p.song)));
+  const [loopTo, setLoopTo] = useState(Math.min(4, measureCount(song)));
   const [marks, setMarks] = useState<Map<number, KeyMark>>(new Map());
   const [live, setLive] = useState<RunResult>({ accuracy: 0, hits: 0, misses: 0, wrong: 0 });
   const [lastRun, setLastRun] = useState<RunResult | null>(null);
@@ -42,10 +60,10 @@ export function PracticeView(p: Props) {
 
   const engine = useMemo(
     () =>
-      new PracticeEngine(p.song, DEFAULT_OPTS, {
+      new PracticeEngine(song, cfg.current.opts, {
         onBeat: (b) => cfg.current.metronome && click(b === 0),
         onAutoplay: (n) =>
-          cfg.current.soundOn && playNote(n.pitch, (n.lengthBeats * 60) / (p.song.bpm * (cfg.current.opts.tempo / 100)), 60),
+          cfg.current.soundOn && playNote(n.pitch, (n.lengthBeats * 60) / (song.bpm * (cfg.current.opts.tempo / 100)), 60),
         onRunComplete: (r) => {
           setLastRun(r);
           const o = cfg.current.opts;
@@ -59,7 +77,7 @@ export function PracticeView(p: Props) {
           });
         },
       }),
-    [p.song],
+    [song],
   );
 
   useEffect(() => {
@@ -98,6 +116,7 @@ export function PracticeView(p: Props) {
         setMarks(new Map(next));
       }
       if (++frame % 10 === 0) setLive(engine.score);
+      setChordIdx(chordIndexAt(engine.song, engine.position));
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -135,15 +154,16 @@ export function PracticeView(p: Props) {
     return () => window.removeEventListener('keydown', h);
   });
 
-  const measures = measureCount(p.song);
-  const effectiveBpm = Math.round((p.song.bpm * opts.tempo) / 100);
+  const measures = measureCount(song);
+  const effectiveBpm = Math.round((song.bpm * opts.tempo) / 100);
+  const keyList = p.song.key?.endsWith('m') ? MINOR_KEYS : MAJOR_KEYS;
   const runs = p.history.filter((r) => r.songId === p.song.id).slice(-5).reverse();
 
   return (
     <div className="practice">
       <div className="toolbar">
         <button onClick={p.onBack}>← Library</button>
-        <strong className="song-title">{p.song.title}</strong>
+        <strong className="song-title">{p.song.title}{song.key ? ` (${song.key})` : ''}</strong>
         <button className="primary" onClick={toggle}>{playing ? 'Pause' : 'Play'} (space)</button>
         <button onClick={restart}>Restart</button>
         <Seg
@@ -173,6 +193,45 @@ export function PracticeView(p: Props) {
           <span className="hint">of {measures}</span>
         </label>
       </div>
+
+      <div className="toolbar">
+        <label className="inline">
+          Transpose
+          <button onClick={() => setTranspose((t) => Math.max(-11, t - 1))}>−</button>
+          <span className="mono">{transpose > 0 ? `+${transpose}` : transpose}</span>
+          <button onClick={() => setTranspose((t) => Math.min(11, t + 1))}>+</button>
+        </label>
+        {p.song.key && (
+          <label className="inline">
+            Key {p.song.key} →
+            <select
+              value={song.key ?? ''}
+              onChange={(e) => setTranspose(semitonesBetween(p.song.key!, e.target.value))}
+            >
+              {keyList.map((k) => (
+                <option key={k} value={transposeKey(k, 0)}>{k}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {hasChords && (
+          <>
+            <label className="inline">
+              <input type="checkbox" checked={chartMode} disabled={chartOnly} onChange={(e) => setChartMode(e.target.checked)} />
+              Chord-chart mode
+            </label>
+            {chartMode && (
+              <Seg<ChartStyle>
+                value={chartStyle}
+                options={[['pad', 'Hold chords'], ['pulse', 'Play on each beat']] as [ChartStyle, string][]}
+                onChange={setChartStyle}
+              />
+            )}
+          </>
+        )}
+      </div>
+
+      {hasChords && (chartMode || p.song.chart) && <ChordChart song={song} current={chordIdx} />}
 
       <FallingNotes ref={canvas} startNote={p.startNote} />
       <Keyboard startNote={p.startNote} pressed={p.pressed} marks={marks} onKeyDown={p.onKeyDown} onKeyUp={p.onKeyUp} />
