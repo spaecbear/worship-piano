@@ -115,6 +115,7 @@ export function App() {
       (n, on) => emitNote(n, on),
       () => keyMapRef.current,
       (octaves) => shiftOctaveRef.current(octaves),
+      () => !midi.currentInputId, // off while a piano is connected
     );
     return () => {
       offChange();
@@ -193,7 +194,7 @@ export function App() {
           <button className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>Keyboard setup</button>
         </nav>
         <span className={`status ${current.in ? 'ok' : 'wait'}`}>{current.in ? 'Keyboard connected' : 'No keyboard'}</span>
-        <span className="kbd-controls" title="Home row A–' plays white keys, W E T Y U O P black keys. Z / X shift the octave.">
+        {!current.in && <span className="kbd-controls" title="Home row A–' plays white keys, W E T Y U O P black keys. Z / X shift the octave.">
           Computer keys {noteName(settings.kbBase)}–{noteName(settings.kbBase + 17)}
           <button onClick={() => shiftOctave(-1)} title="Octave down (Z)">Z −</button>
           <button onClick={() => shiftOctave(1)} title="Octave up (X)">X +</button>
@@ -201,7 +202,7 @@ export function App() {
             <input type="checkbox" checked={settings.kbSplit} onChange={(e) => update({ kbSplit: e.target.checked })} />
             Split (1–8 = C3–C4)
           </label>
-        </span>
+        </span>}
         <label className="inline">
           <input type="checkbox" checked={settings.soundOn} onChange={(e) => update({ soundOn: e.target.checked })} /> Sound
         </label>

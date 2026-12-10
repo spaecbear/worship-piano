@@ -54,13 +54,15 @@ export function listenComputerKeyboard(
   onNote: (note: number, on: boolean) => void,
   getMap: () => KeyMap,
   onShift: (octaves: number) => void,
+  /** Computer keys are off while this returns false (e.g. a real piano is connected). */
+  isEnabled: () => boolean = () => true,
 ) {
   const held = new Map<string, number>();
   const isField = (t: EventTarget | null) =>
     t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
 
   const down = (e: KeyboardEvent) => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isField(e.target)) return;
+    if (!isEnabled() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isField(e.target)) return;
     if (e.code === 'KeyZ' || e.code === 'KeyX') {
       onShift(e.code === 'KeyZ' ? -1 : 1);
       return;
