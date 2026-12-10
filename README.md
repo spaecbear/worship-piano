@@ -35,7 +35,14 @@ You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
 The app has four tabs: **Course**, **Library**, **Practice** and **Keyboard setup**.
 
 ### Without a keyboard
-You can practice before the keyboard arrives. Play with the computer keys: the bottom row `Z S X D C V G B H N J M ,` is C3–C4, and the top row `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P` is C4–E5. You can also click the on-screen keys. The **Sound** checkbox plays notes through the computer speakers.
+You can practice before the keyboard arrives by playing with the computer keys, laid out like GarageBand's Musical Typing. The letters print on the on-screen keys whenever no piano is connected.
+
+- Home row `A S D F G H J K L ; '` = white keys, from C up to the F an octave and a half higher (C4–F5 by default).
+- `W E` `T Y U` `O P` = the black keys in between.
+- `Z` / `X` = shift the range down / up an octave. There are buttons in the header too.
+- **Split** (header checkbox): number keys `1`–`8` play left-hand white keys C3–C4, so you can play bass notes and right-hand chords together.
+
+You can also click the on-screen keys. The **Sound** checkbox plays notes through the computer speakers. Many laptop keyboards can't register more than 3–6 keys at once, so big chords may drop a note.
 
 ### Course
 Nine guided lessons, from finding middle C to playing Amazing Grace with left-hand roots and chord changes:

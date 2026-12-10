@@ -15,11 +15,13 @@ interface Props {
   fingers?: ReadonlyMap<number, string>;
   /** Keys that blink to draw attention (e.g. F# in the G scale). */
   flash?: ReadonlySet<number>;
+  /** Computer-key labels to print on keys. */
+  keyLabels?: ReadonlyMap<number, string>;
   onKeyDown?: (note: number) => void;
   onKeyUp?: (note: number) => void;
 }
 
-export function Keyboard({ startNote, keyCount = 48, pressed, marks, fingers, flash, onKeyDown, onKeyUp }: Props) {
+export function Keyboard({ startNote, keyCount = 48, pressed, marks, fingers, flash, keyLabels, onKeyDown, onKeyUp }: Props) {
   const layout = keyLayout(startNote, keyCount);
 
   const cls = (n: number) =>
@@ -41,6 +43,7 @@ export function Keyboard({ startNote, keyCount = 48, pressed, marks, fingers, fl
             onPointerLeave={(e) => e.buttons && onKeyUp?.(n)}
           >
             {fingers?.get(n) && <span className="finger">{fingers.get(n)}</span>}
+            {keyLabels?.get(n) && <span className="kbd">{keyLabels.get(n)}</span>}
             {!isBlackKey(n) && n % 12 === 0 && <span className="label">{noteName(n)}</span>}
           </button>
         ))}

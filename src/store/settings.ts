@@ -13,6 +13,10 @@ export interface Settings {
   /** Play notes through the computer's speakers (in case the keyboard is silent). */
   soundOn: boolean;
   volume: number;
+  /** Lowest note (a C) of the computer-keyboard home row. */
+  kbBase: number;
+  /** Number keys 1-8 play left-hand C3..C4. */
+  kbSplit: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +29,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lightVelocity: 127,
   soundOn: true,
   volume: 0.5,
+  kbBase: 60,
+  kbSplit: false,
 };
 
 export async function loadSettings(): Promise<Settings> {

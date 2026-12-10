@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MidiManager, type PortInfo } from '../midi/MidiManager';
-import { listenComputerKeyboard } from '../midi/computerKeyboard';
+import { computerKeyMap, listenComputerKeyboard, MAX_BASE, MIN_BASE, type KeyMap } from '../midi/computerKeyboard';
+import { noteName } from '../midi/messages';
 import { NoteOnDriver } from '../lights/NoteOnDriver';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../store/settings';
 import { loadHistory, loadLibrary, saveHistory, saveLibrary, type RunRecord } from '../store/library';
@@ -110,7 +111,11 @@ export function App() {
       const type = bytes[0] & 0xf0;
       if (type === 0x90 || type === 0x80) emitNote(bytes[1], type === 0x90 && bytes[2] > 0, bytes[2]);
     });
-    const offKeys = listenComputerKeyboard((n, on) => emitNote(n, on), () => 0);
+    const offKeys = listenComputerKeyboard(
+      (n, on) => emitNote(n, on),
+      () => keyMapRef.current,
+      (octaves) => shiftOctaveRef.current(octaves),
+    );
     return () => {
       offChange();
       offMsg();
@@ -125,6 +130,20 @@ export function App() {
       return next;
     });
   };
+
+  const keyMap = useMemo<KeyMap>(
+    () => computerKeyMap(settings?.kbBase ?? 60, settings?.kbSplit ?? false),
+    [settings?.kbBase, settings?.kbSplit],
+  );
+  const keyMapRef = useRef(keyMap);
+  keyMapRef.current = keyMap;
+  const shiftOctave = (octaves: number) => {
+    const base = settingsRef.current?.kbBase ?? 60;
+    const next = Math.max(MIN_BASE, Math.min(MAX_BASE, base + octaves * 12));
+    if (next !== base) update({ kbBase: next });
+  };
+  const shiftOctaveRef = useRef(shiftOctave);
+  shiftOctaveRef.current = shiftOctave;
 
   const songs = useMemo(() => [...BUILTIN_SONGS, ...library], [library]);
 
@@ -173,7 +192,16 @@ export function App() {
           <button className={tab === 'practice' ? 'on' : ''} disabled={!song} onClick={() => setTab('practice')}>Practice</button>
           <button className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>Keyboard setup</button>
         </nav>
-        <span className={`status ${current.in ? 'ok' : 'wait'}`}>{current.in ? 'Keyboard connected' : 'No keyboard (use computer keys)'}</span>
+        <span className={`status ${current.in ? 'ok' : 'wait'}`}>{current.in ? 'Keyboard connected' : 'No keyboard'}</span>
+        <span className="kbd-controls" title="Home row A–' plays white keys, W E T Y U O P black keys. Z / X shift the octave.">
+          Computer keys {noteName(settings.kbBase)}–{noteName(settings.kbBase + 17)}
+          <button onClick={() => shiftOctave(-1)} title="Octave down (Z)">Z −</button>
+          <button onClick={() => shiftOctave(1)} title="Octave up (X)">X +</button>
+          <label className="inline">
+            <input type="checkbox" checked={settings.kbSplit} onChange={(e) => update({ kbSplit: e.target.checked })} />
+            Split (1–8 = C3–C4)
+          </label>
+        </span>
         <label className="inline">
           <input type="checkbox" checked={settings.soundOn} onChange={(e) => update({ soundOn: e.target.checked })} /> Sound
         </label>
@@ -210,6 +238,7 @@ export function App() {
           driver={driver}
           hasOutput={!!current.out}
           soundOn={settings.soundOn}
+          keyLabels={current.in ? undefined : keyMap.labels}
         />
       )}
 
@@ -247,6 +276,7 @@ export function App() {
           driver={driver}
           hasOutput={!!current.out}
           soundOn={settings.soundOn}
+          keyLabels={current.in ? undefined : keyMap.labels}
           history={history}
           onRun={addRun}
           onBack={() => setTab('library')}
@@ -260,6 +290,7 @@ export function App() {
             startNote={settings.startNote}
             pressed={pressed}
             marks={litMarks}
+            keyLabels={current.in ? undefined : keyMap.labels}
             onKeyDown={toggleLight}
           />
           <div className="columns">

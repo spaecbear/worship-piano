@@ -121,3 +121,11 @@ td.actions { display: flex; gap: 6px; justify-content: flex-end; }
 .lesson-intro ol { margin: 0 0 10px; padding-left: 20px; color: #c9ccd6; }
 .lesson-intro li { margin-bottom: 3px; }
 .lesson-progress { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+
+.key .kbd {
+  position: absolute; left: 0; right: 0; font: 600 10px ui-monospace, monospace; color: #5a6075;
+  bottom: 20px; white-space: nowrap; overflow: hidden;
+}
+.key.black .kbd { color: #c9ccd6; bottom: 6px; }
+.kbd-controls { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.kbd-controls button { padding: 2px 8px; }

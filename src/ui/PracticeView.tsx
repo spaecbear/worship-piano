@@ -26,6 +26,8 @@ interface Props {
   onRun(record: RunRecord): void;
   onBack(): void;
   backLabel?: string;
+  /** Computer-keyboard letters to print on the keys (when no piano is connected). */
+  keyLabels?: ReadonlyMap<number, string>;
   /** When set, the view runs a course lesson: options are fixed and extra guidance is shown. */
   lesson?: Lesson;
   /** Whether the lesson's flashing keys are still on (first few runs). */
@@ -266,6 +268,7 @@ export function PracticeView(p: Props) {
         marks={marks}
         fingers={new Map([...Object.entries(lesson?.staticFingers ?? {}).map(([k, v]) => [Number(k), v] as [number, string]), ...fingers])}
         flash={p.flashOn && lesson?.flash ? new Set(lesson.flash) : undefined}
+        keyLabels={p.keyLabels}
         onKeyDown={p.onKeyDown}
         onKeyUp={p.onKeyUp}
       />
@@ -282,8 +285,8 @@ export function PracticeView(p: Props) {
         )}
       </div>
       <p className="hint">
-        No keyboard? Play with the computer keys: bottom row Z S X D C V G B H N J M , = C3–C4, top row Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P = C4–E5. Or click the keys.
-        Blue = right hand, green = left hand.
+        No keyboard? Play with the computer keys printed on the piano: home row A–' = white keys, W E T Y U O P = black keys,
+        Z / X = octave down / up. Turn on Split for left-hand notes on 1–8. Blue = right hand, green = left hand.
       </p>
     </div>
   );
