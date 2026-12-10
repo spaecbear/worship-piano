@@ -337,7 +337,7 @@ function lesson9(): Lesson {
     title: 'Capstone: Amazing Grace',
     goal: 'Play the hymn in G with melody, left-hand roots and the chord changes.',
     instructions: [
-      'Right hand plays the melody; left hand plays the root of each chord (G, C, D).',
+      'Right hand plays the melody; left hand plays the bass note of each chord: mostly G, C and D, plus E for Em and B for G/B.',
       'The next left-hand change lights up a beat early (yellow edge) so you can get there in time.',
       'When you pass, try it in the Library with chord-chart mode, or transposed to another key.',
     ],

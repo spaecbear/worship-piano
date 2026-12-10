@@ -42,6 +42,8 @@ export interface Song {
   chart?: ChartLine[];
   /** For imported songs: hand assigned to each source track, so it can be re-edited. */
   trackHands?: (Hand | null)[];
+  /** Authors, tune and source, for built-in songs. */
+  credit?: string;
   addedAt: string;
 }
 

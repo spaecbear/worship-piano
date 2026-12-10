@@ -284,6 +284,7 @@ export function PracticeView(p: Props) {
           </span>
         )}
       </div>
+      {p.song.credit && <p className="hint credit">{p.song.credit}</p>}
       <p className="hint">
         No keyboard? Play with the computer keys printed on the piano: home row A–' = white keys, W E T Y U O P = black keys,
         Z / X = octave down / up. Turn on Split for left-hand notes on 1–8. Blue = right hand, green = left hand.
