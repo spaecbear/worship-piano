@@ -2,7 +2,7 @@
 
 Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
 
-**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Still to do: confirm the light protocol once the keyboard arrives, the other built-in hymns, and record mode.
+**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Still to do: confirm the light protocol once the keyboard arrives, add Joseph's own song, and record mode.
 
 ## Setup
 
@@ -60,7 +60,7 @@ Nine guided lessons, from finding middle C to playing Amazing Grace with left-ha
 A lesson passes when your last three runs average 90% or better, which unlocks the next one. Progress is saved in `course.json`.
 
 ### Library
-- Built-in songs (Amazing Grace for now) plus your imported songs.
+- Built-in hymns: Amazing Grace (G), Be Thou My Vision (D), Holy, Holy, Holy (D), Come Thou Fount (D), It Is Well with My Soul (C) and How Firm a Foundation (G), each with verse 1's words and chords. Plus your imported songs.
 - **Import song…** accepts:
   - **MIDI** (`.mid`): assign each track to right hand, left hand, split at middle C, or ignore. By default track 1 is the right hand and track 2 the left; a single track is split at middle C.
   - **MusicXML** (`.musicxml`, `.xml`, `.mxl`): a piano grand staff maps staff 1 to the right hand and staff 2 to the left. Tempo, key, pickup measure, ties and chord symbols are read. Repeats are not expanded; the score is read straight through.
@@ -86,6 +86,20 @@ A lesson passes when your last three runs average 90% or better, which unlocks t
 ## Finding the light protocol
 Follow the steps in the design doc and record what you learn in `lights.md`. When it's known, add a driver in `src/lights/` that implements `LightDriver` (`lightKey`, `clearKey`, `clearAll`) and swap it in for `NoteOnDriver` in `src/ui/App.tsx`.
 
+## Built-in hymns
+The hymns come from the [Open Hymnal Project](https://openhymnal.org), whose tunes and texts are public domain. `tools/importOpenHymnal.ts` converts them:
+
+- The melody is verse 1's soprano line, taken from the Open Hymnal MIDI file.
+- Chords are named from the four-part harmony, one per measure in 3/4 or per half measure in 4/4. The left hand plays each chord's root, or its bass note for G/B-style chords. These come from the hymnal's harmony, so they're sometimes richer than a typical guitar chart (an Em or A/C# here and there).
+- The words and pickup length come from the ABC source.
+- Hymns in flat keys are moved to beginner-friendly ones (E♭→D, D♭→C, A♭→G).
+
+To add more, download `OpenHymnal<edition>-midi.zip` and `-abc.zip` from openhymnal.org, unzip both into one folder, add the hymn to `HYMNS` in the script, and run:
+
+```
+npm run import-hymns -- path/to/folder
+```
+
 ## Code layout
 | Folder | Job |
 | --- | --- |
@@ -94,4 +108,7 @@ Follow the steps in the design doc and record what you learn in `lights.md`. Whe
 | `src/lights/` | `LightDriver` interface and `NoteOnDriver` |
 | `src/ui/` | React components |
 | `src/store/` | Settings persistence |
-| `src/songs/`, `src/engine/` | Stubs with TODOs for milestones 3–4 |
+| `src/songs/` | Song format, importers, chords, transpose, built-in hymns |
+| `src/engine/` | Practice engine and audio |
+| `src/course/` | The nine lessons |
+| `tools/` | Hymn importer (dev only) |
