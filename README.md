@@ -2,7 +2,7 @@
 
 Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
 
-**Status:** milestones 1–6 are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras. Next: 7 (introduction course).
+**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Still to do: confirm the light protocol once the keyboard arrives, the other built-in hymns, and record mode.
 
 ## Setup
 
@@ -32,10 +32,25 @@ You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
 - `npm run typecheck` — TypeScript check only.
 
 ## Using it
-The app has three tabs: **Library**, **Practice** and **Keyboard setup**.
+The app has four tabs: **Course**, **Library**, **Practice** and **Keyboard setup**.
 
 ### Without a keyboard
 You can practice before the keyboard arrives. Play with the computer keys: the bottom row `Z S X D C V G B H N J M ,` is C3–C4, and the top row `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P` is C4–E5. You can also click the on-screen keys. The **Sound** checkbox plays notes through the computer speakers.
+
+### Course
+Nine guided lessons, from finding middle C to playing Amazing Grace with left-hand roots and chord changes:
+
+1. Keyboard map: light every C (then F, D, …, F#, Bb); each key clears as you press it.
+2. Finger numbers: C position, C to G up and down, with finger numbers on the keys.
+3. G major scale with thumb-under fingering; F# flashes for the first three runs.
+4. Building a chord: root, third, fifth, then the whole G, D, Em and C shapes.
+5. Inversions: C, G/B, Em, D in close position. Purple keys are shared with the previous chord, so those fingers stay put.
+6. Left hand roots: right-hand chord (blue) with left-hand root (green), then octaves.
+7. Rhythm patterns: pads, quarter-note pulse, eighth notes. Follow mode with the metronome on.
+8. Number system: 1-5-6-4 in G, then C, then D.
+9. Capstone: Amazing Grace in G, with the next left-hand change lit one beat early.
+
+A lesson passes when your last three runs average 90% or better, which unlocks the next one. Progress is saved in `course.json`.
 
 ### Library
 - Built-in songs (Amazing Grace for now) plus your imported songs.

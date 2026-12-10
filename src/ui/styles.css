@@ -98,3 +98,26 @@ td.actions { display: flex; gap: 6px; justify-content: flex-end; }
 .chord.now { background: #ffe27a; color: #14161c; }
 .lyric { white-space: pre; }
 .chart.strip { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
+.key.mark-hold { background: #c9a6ff; }
+.key.black.mark-hold { background: #7a4fd0; }
+.key.mark-preview { background: #e6e6e6; box-shadow: inset 0 -6px 0 #ffe27a; }
+.key.black.mark-preview { background: #444; box-shadow: inset 0 -6px 0 #ffe27a; }
+.key.black .finger { color: #fff; }
+.key.flash { animation: keyflash 0.5s steps(2, jump-none) infinite; }
+@keyframes keyflash { 50% { background: #ff8a3d; } }
+.course, .lesson { display: flex; flex-direction: column; gap: 12px; }
+.lesson-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.lesson-card { display: flex; gap: 12px; text-align: left; padding: 14px; background: var(--panel); align-items: flex-start; }
+.lesson-card.passed { border-color: var(--ok); }
+.lesson-num {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #262a35; font-weight: 700;
+}
+.lesson-card.passed .lesson-num { background: var(--ok); color: #10241a; }
+.lesson-body { display: flex; flex-direction: column; gap: 4px; }
+.lesson-stat { font-size: 12px; color: var(--accent); }
+.lesson-intro p { margin: 0 0 6px; }
+.lesson-intro ol { margin: 0 0 10px; padding-left: 20px; color: #c9ccd6; }
+.lesson-intro li { margin-bottom: 3px; }
+.lesson-progress { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }

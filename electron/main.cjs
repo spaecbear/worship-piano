@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 // Local JSON files in the user-data folder: settings, song library, practice history.
-const STORE_NAMES = new Set(['settings', 'library', 'history']);
+const STORE_NAMES = new Set(['settings', 'library', 'history', 'course']);
 const storePath = (name) => {
   if (!STORE_NAMES.has(name)) throw new Error(`Unknown store: ${name}`);
   return path.join(app.getPath('userData'), `${name}.json`);

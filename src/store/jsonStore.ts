@@ -1,7 +1,7 @@
 // Thin wrapper over the Electron preload bridge. Falls back to localStorage in a
 // plain browser so the UI can still be developed with `vite` alone.
 
-export type StoreName = 'settings' | 'library' | 'history';
+export type StoreName = 'settings' | 'library' | 'history' | 'course';
 
 interface StoreApi {
   load(name: StoreName): Promise<unknown>;

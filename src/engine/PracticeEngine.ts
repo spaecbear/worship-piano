@@ -149,6 +149,19 @@ export class PracticeEngine {
       .filter((n) => !this.hitNotes.has(n) && n.startBeat - this.position <= 1 && n.startBeat - this.position > -FOLLOW_WINDOW);
   }
 
+  /** Notes of the practiced hand(s) starting within the next `beats` beats, after the current step. */
+  preview(beats: number): SongNote[] {
+    const current = new Set(this.upcoming());
+    const from = this.opts.mode === 'wait' ? (this.steps[this.stepIndex]?.beat ?? this.position) : this.position;
+    const out: SongNote[] = [];
+    for (let i = this.stepIndex; i < this.steps.length; i++) {
+      const s = this.steps[i];
+      if (s.beat > from + beats) break;
+      if (s.beat > from + 1e-6) for (const n of s.notes) if (!current.has(n)) out.push(n);
+    }
+    return out;
+  }
+
   wasHit(n: SongNote) {
     return this.hitNotes.has(n);
   }

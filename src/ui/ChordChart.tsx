@@ -39,7 +39,7 @@ export function ChordChart({ song, current }: { song: Song; current: number }) {
     <div className="chart strip" ref={box}>
       {chords.map((c, i) => (
         <span key={i} className={`chord ${i === current ? 'now' : ''}`}>
-          {c.name}
+          {c.label ?? c.name}
         </span>
       ))}
     </div>

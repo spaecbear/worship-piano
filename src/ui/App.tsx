@@ -13,9 +13,13 @@ import { MidiMonitor, type LogEntry } from './MidiMonitor';
 import { LightBench } from './LightBench';
 import { LibraryView } from './LibraryView';
 import { PracticeView } from './PracticeView';
+import { CourseView } from './CourseView';
+import { LessonView } from './LessonView';
+import type { Lesson } from '../course/lessons';
+import { loadCourse, recordLessonRun, saveCourse, type CourseProgress } from '../store/course';
 
 const MAX_LOG = 300;
-type Tab = 'library' | 'practice' | 'device';
+type Tab = 'course' | 'lesson' | 'library' | 'practice' | 'device';
 type NoteListener = (note: number, on: boolean) => void;
 
 export function App() {
@@ -27,7 +31,9 @@ export function App() {
   const [pressed, setPressed] = useState<Set<number>>(new Set());
   const [log, setLog] = useState<LogEntry[]>([]);
   const [litVersion, setLitVersion] = useState(0);
-  const [tab, setTab] = useState<Tab>('library');
+  const [tab, setTab] = useState<Tab>('course');
+  const [course, setCourse] = useState<CourseProgress>({});
+  const [lesson, setLesson] = useState<Lesson | null>(null);
   const [library, setLibrary] = useState<Song[]>([]);
   const [history, setHistory] = useState<RunRecord[]>([]);
   const [song, setSong] = useState<Song | null>(null);
@@ -71,8 +77,9 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [s, lib, hist] = await Promise.all([loadSettings(), loadLibrary(), loadHistory()]);
+      const [s, lib, hist, crs] = await Promise.all([loadSettings(), loadLibrary(), loadHistory(), loadCourse()]);
       if (cancelled) return;
+      setCourse(crs);
       setSettings(s);
       setLibrary(lib);
       setHistory(hist);
@@ -129,6 +136,19 @@ export function App() {
     });
   }, []);
 
+  const addLessonRun = useCallback((lessonId: string, accuracy: number) => {
+    setCourse((c) => {
+      const next = recordLessonRun(c, lessonId, accuracy);
+      saveCourse(next);
+      return next;
+    });
+  }, []);
+
+  const openLesson = (l: Lesson) => {
+    setLesson(l);
+    setTab('lesson');
+  };
+
   const toggleLight = (note: number) => {
     if (!midi.hasOutput) return;
     try {
@@ -148,6 +168,7 @@ export function App() {
       <header>
         <h1>Worship Piano Trainer</h1>
         <nav className="seg">
+          <button className={tab === 'course' || tab === 'lesson' ? 'on' : ''} onClick={() => setTab(lesson && tab !== 'lesson' ? 'lesson' : 'course')}>Course</button>
           <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
           <button className={tab === 'practice' ? 'on' : ''} disabled={!song} onClick={() => setTab('practice')}>Practice</button>
           <button className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>Keyboard setup</button>
@@ -171,6 +192,26 @@ export function App() {
         />
         {error && <span className="warn">{error}</span>}
       </header>
+
+      {tab === 'course' && <CourseView progress={course} onOpen={openLesson} />}
+
+      {tab === 'lesson' && lesson && (
+        <LessonView
+          lesson={lesson}
+          progress={course}
+          onLessonRun={addLessonRun}
+          onOpen={openLesson}
+          onBack={() => setTab('course')}
+          startNote={settings.startNote}
+          pressed={pressed}
+          subscribeNotes={subscribeNotes}
+          onKeyDown={(n) => emitNote(n, true)}
+          onKeyUp={(n) => emitNote(n, false)}
+          driver={driver}
+          hasOutput={!!current.out}
+          soundOn={settings.soundOn}
+        />
+      )}
 
       {tab === 'library' && (
         <LibraryView

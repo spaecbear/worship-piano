@@ -5,11 +5,17 @@ export interface SongNote {
   startBeat: number; // in quarter-note beats from the song start
   lengthBeats: number;
   hand: Hand;
+  /** Suggested finger, 1 = thumb .. 5 = pinky (shown on screen). */
+  finger?: number;
+  /** 'hold' = this key is shared with the previous chord: the finger stays put. */
+  tag?: 'hold';
 }
 
 export interface ChordSymbol {
   beat: number;
   name: string; // e.g. "G", "D/F#", "Em"
+  /** Optional display text instead of the name, e.g. "G (1)" or "Every C". */
+  label?: string;
 }
 
 /** A chord chart line for display: lyric text with chords placed at character columns. */
