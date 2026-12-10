@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MidiManager, type PortInfo } from '../midi/MidiManager';
+import { listenComputerKeyboard } from '../midi/computerKeyboard';
 import { NoteOnDriver } from '../lights/NoteOnDriver';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../store/settings';
-import { Keyboard } from './Keyboard';
+import { loadHistory, loadLibrary, saveHistory, saveLibrary, type RunRecord } from '../store/library';
+import { BUILTIN_SONGS } from '../songs/builtin';
+import type { Song } from '../songs/types';
+import { setVolume, startNote, stopNote } from '../engine/audio';
+import { Keyboard, type KeyMark } from './Keyboard';
 import { DevicePanel } from './DevicePanel';
 import { MidiMonitor, type LogEntry } from './MidiMonitor';
 import { LightBench } from './LightBench';
+import { LibraryView } from './LibraryView';
+import { PracticeView } from './PracticeView';
 
 const MAX_LOG = 300;
+type Tab = 'library' | 'practice' | 'device';
+type NoteListener = (note: number, on: boolean) => void;
 
 export function App() {
   const midi = useMemo(() => new MidiManager(), []);
@@ -18,7 +27,13 @@ export function App() {
   const [pressed, setPressed] = useState<Set<number>>(new Set());
   const [log, setLog] = useState<LogEntry[]>([]);
   const [litVersion, setLitVersion] = useState(0);
+  const [tab, setTab] = useState<Tab>('library');
+  const [library, setLibrary] = useState<Song[]>([]);
+  const [history, setHistory] = useState<RunRecord[]>([]);
+  const [song, setSong] = useState<Song | null>(null);
   const logId = useRef(0);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const addLog = useCallback((dir: 'in' | 'out', bytes: number[], time = performance.now()) => {
     setLog((l) => [{ id: logId.current++, time, dir, bytes }, ...l].slice(0, MAX_LOG));
@@ -34,13 +49,34 @@ export function App() {
 
   const driver = useMemo(() => new NoteOnDriver(send), [send]);
 
-  // Startup: load settings, open MIDI, bind remembered ports.
+  // --- Note input bus: MIDI keyboard, computer keyboard, and on-screen clicks all feed here.
+  const listeners = useRef(new Set<NoteListener>());
+  const subscribeNotes = useCallback((fn: NoteListener) => {
+    listeners.current.add(fn);
+    return () => void listeners.current.delete(fn);
+  }, []);
+  const emitNote = useCallback((note: number, on: boolean, velocity = 100) => {
+    setPressed((prev) => {
+      if (prev.has(note) === on) return prev;
+      const next = new Set(prev);
+      on ? next.add(note) : next.delete(note);
+      return next;
+    });
+    if (settingsRef.current?.soundOn) on ? startNote(note, velocity) : stopNote(note);
+    else stopNote(note);
+    listeners.current.forEach((l) => l(note, on));
+  }, []);
+
+  // Startup: load settings, library, history; open MIDI and bind remembered ports.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const s = await loadSettings();
+      const [s, lib, hist] = await Promise.all([loadSettings(), loadLibrary(), loadHistory()]);
       if (cancelled) return;
       setSettings(s);
+      setLibrary(lib);
+      setHistory(hist);
+      setVolume(s.volume);
       driver.channel = s.lightChannel;
       driver.velocity = s.lightVelocity;
       try {
@@ -48,7 +84,7 @@ export function App() {
         midi.selectInput(s.inputId, s.inputName);
         midi.selectOutput(s.outputId, s.outputName);
       } catch (e) {
-        setError((e as Error).message);
+        setError(`MIDI unavailable: ${(e as Error).message}`);
       }
     })();
     return () => {
@@ -60,26 +96,20 @@ export function App() {
     const offChange = midi.onChange(() => {
       setPorts({ inputs: midi.listInputs(), outputs: midi.listOutputs() });
       setCurrent({ in: midi.currentInputId, out: midi.currentOutputId });
-      if (!midi.currentInputId) setPressed(new Set());
     });
     const offMsg = midi.onMessage(({ data, timeStamp }) => {
       const bytes = Array.from(data);
       if (bytes[0] < 0xf8) addLog('in', bytes, timeStamp); // skip clock/active-sensing noise
       const type = bytes[0] & 0xf0;
-      if (type === 0x90 || type === 0x80) {
-        const on = type === 0x90 && bytes[2] > 0;
-        setPressed((prev) => {
-          const next = new Set(prev);
-          on ? next.add(bytes[1]) : next.delete(bytes[1]);
-          return next;
-        });
-      }
+      if (type === 0x90 || type === 0x80) emitNote(bytes[1], type === 0x90 && bytes[2] > 0, bytes[2]);
     });
+    const offKeys = listenComputerKeyboard((n, on) => emitNote(n, on), () => 0);
     return () => {
       offChange();
       offMsg();
+      offKeys();
     };
-  }, [midi, addLog]);
+  }, [midi, addLog, emitNote]);
 
   const update = (patch: Partial<Settings>) => {
     setSettings((s) => {
@@ -88,6 +118,16 @@ export function App() {
       return next;
     });
   };
+
+  const songs = useMemo(() => [...BUILTIN_SONGS, ...library], [library]);
+
+  const addRun = useCallback((r: RunRecord) => {
+    setHistory((h) => {
+      const next = [...h, r].slice(-2000);
+      saveHistory(next);
+      return next;
+    });
+  }, []);
 
   const toggleLight = (note: number) => {
     if (!midi.hasOutput) return;
@@ -101,60 +141,125 @@ export function App() {
 
   if (!settings) return <div className="loading">Loading…</div>;
 
+  const litMarks = new Map<number, KeyMark>([...driver.litKeys].map((n) => [n, 'lit']));
+
   return (
     <div className="app">
       <header>
         <h1>Worship Piano Trainer</h1>
+        <nav className="seg">
+          <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
+          <button className={tab === 'practice' ? 'on' : ''} disabled={!song} onClick={() => setTab('practice')}>Practice</button>
+          <button className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>Keyboard setup</button>
+        </nav>
+        <span className={`status ${current.in ? 'ok' : 'wait'}`}>{current.in ? 'Keyboard connected' : 'No keyboard (use computer keys)'}</span>
+        <label className="inline">
+          <input type="checkbox" checked={settings.soundOn} onChange={(e) => update({ soundOn: e.target.checked })} /> Sound
+        </label>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={settings.volume}
+          title="Volume"
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setVolume(v);
+            update({ volume: v });
+          }}
+        />
         {error && <span className="warn">{error}</span>}
       </header>
 
-      <Keyboard
-        startNote={settings.startNote}
-        pressed={pressed}
-        lit={new Set(driver.litKeys)}
-        onKeyClick={toggleLight}
-        key={litVersion /* re-render on light changes */}
-      />
+      {tab === 'library' && (
+        <LibraryView
+          songs={songs}
+          history={history}
+          onOpen={(s) => {
+            setSong(s);
+            setTab('practice');
+          }}
+          onAdd={(s) => {
+            const next = [...library, s];
+            setLibrary(next);
+            saveLibrary(next);
+          }}
+          onDelete={(s) => {
+            const next = library.filter((x) => x.id !== s.id);
+            setLibrary(next);
+            saveLibrary(next);
+            if (song?.id === s.id) setSong(null);
+          }}
+        />
+      )}
 
-      <div className="columns">
-        <div className="col">
-          <DevicePanel
-            inputs={ports.inputs}
-            outputs={ports.outputs}
-            inputId={current.in}
-            outputId={current.out}
-            wantedInputName={settings.inputName}
-            wantedOutputName={settings.outputName}
+      {tab === 'practice' && song && (
+        <PracticeView
+          key={song.id}
+          song={song}
+          startNote={settings.startNote}
+          pressed={pressed}
+          subscribeNotes={subscribeNotes}
+          onKeyDown={(n) => emitNote(n, true)}
+          onKeyUp={(n) => emitNote(n, false)}
+          driver={driver}
+          hasOutput={!!current.out}
+          soundOn={settings.soundOn}
+          history={history}
+          onRun={addRun}
+          onBack={() => setTab('library')}
+        />
+      )}
+
+      {tab === 'device' && (
+        <>
+          <Keyboard
+            key={litVersion}
             startNote={settings.startNote}
-            sysexEnabled={midi.sysexEnabled}
-            onInput={(p) => {
-              midi.selectInput(p?.id ?? null, p?.name ?? null);
-              update({ inputId: p?.id ?? null, inputName: p?.name ?? null });
-            }}
-            onOutput={(p) => {
-              midi.selectOutput(p?.id ?? null, p?.name ?? null);
-              update({ outputId: p?.id ?? null, outputName: p?.name ?? null });
-            }}
-            onStartNote={(n) => update({ startNote: n })}
+            pressed={pressed}
+            marks={litMarks}
+            onKeyDown={toggleLight}
           />
-          <LightBench
-            driver={driver}
-            startNote={settings.startNote}
-            connected={!!current.out}
-            send={(b) => {
-              send(b);
-            }}
-            onLitChange={() => {
-              setLitVersion((v) => v + 1);
-              if (driver.channel !== settings.lightChannel || driver.velocity !== settings.lightVelocity)
-                update({ lightChannel: driver.channel, lightVelocity: driver.velocity });
-            }}
-          />
-        </div>
-        <div className="col">
-          <MidiMonitor log={log} onClear={() => setLog([])} />
-        </div>
-      </div>
+          <div className="columns">
+            <div className="col">
+              <DevicePanel
+                inputs={ports.inputs}
+                outputs={ports.outputs}
+                inputId={current.in}
+                outputId={current.out}
+                wantedInputName={settings.inputName}
+                wantedOutputName={settings.outputName}
+                startNote={settings.startNote}
+                sysexEnabled={midi.sysexEnabled}
+                onInput={(p) => {
+                  midi.selectInput(p?.id ?? null, p?.name ?? null);
+                  update({ inputId: p?.id ?? null, inputName: p?.name ?? null });
+                }}
+                onOutput={(p) => {
+                  midi.selectOutput(p?.id ?? null, p?.name ?? null);
+                  update({ outputId: p?.id ?? null, outputName: p?.name ?? null });
+                }}
+                onStartNote={(n) => update({ startNote: n })}
+              />
+              <LightBench
+                driver={driver}
+                startNote={settings.startNote}
+                connected={!!current.out}
+                send={send}
+                onLitChange={() => {
+                  setLitVersion((v) => v + 1);
+                  if (driver.channel !== settings.lightChannel || driver.velocity !== settings.lightVelocity)
+                    update({ lightChannel: driver.channel, lightVelocity: driver.velocity });
+                }}
+              />
+            </div>
+            <div className="col">
+              <MidiMonitor log={log} onClear={() => setLog([])} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
-// Settings persisted to a local JSON file via the Electron preload bridge.
-// Falls back to localStorage when running in a plain browser (vite dev without Electron).
+import { loadJson, saveJson } from './jsonStore';
 
 export interface Settings {
   inputId: string | null;
@@ -11,6 +10,9 @@ export interface Settings {
   /** Channel (1-16) used by the NoteOnDriver. */
   lightChannel: number;
   lightVelocity: number;
+  /** Play notes through the computer's speakers (in case the keyboard is silent). */
+  soundOn: boolean;
+  volume: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,37 +23,12 @@ export const DEFAULT_SETTINGS: Settings = {
   startNote: 48,
   lightChannel: 1,
   lightVelocity: 127,
+  soundOn: true,
+  volume: 0.5,
 };
 
-interface SettingsApi {
-  load(): Promise<Partial<Settings> | null>;
-  save(data: Settings): Promise<boolean>;
-}
-
-declare global {
-  interface Window {
-    settingsApi?: SettingsApi;
-  }
-}
-
-const LS_KEY = 'worship-piano-settings';
-
 export async function loadSettings(): Promise<Settings> {
-  try {
-    const raw = window.settingsApi
-      ? await window.settingsApi.load()
-      : JSON.parse(localStorage.getItem(LS_KEY) ?? 'null');
-    return { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
+  return { ...DEFAULT_SETTINGS, ...((await loadJson<Partial<Settings>>('settings')) ?? {}) };
 }
 
-export async function saveSettings(s: Settings): Promise<void> {
-  try {
-    if (window.settingsApi) await window.settingsApi.save(s);
-    else localStorage.setItem(LS_KEY, JSON.stringify(s));
-  } catch (err) {
-    console.error('Failed to save settings', err);
-  }
-}
+export const saveSettings = (s: Settings) => saveJson('settings', s);

@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('settingsApi', {
-  load: () => ipcRenderer.invoke('settings:load'),
-  save: (data) => ipcRenderer.invoke('settings:save', data),
+contextBridge.exposeInMainWorld('storeApi', {
+  load: (name) => ipcRenderer.invoke('store:load', name),
+  save: (name, data) => ipcRenderer.invoke('store:save', name, data),
 });

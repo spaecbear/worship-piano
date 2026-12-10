@@ -2,7 +2,7 @@
 
 Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
 
-**Status:** milestones 1 (Connect) and 2 (Light test bench) are built.
+**Status:** milestones 1–5 are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library. Next: 6 (chord charts, transpose, MusicXML) and 7 (introduction course).
 
 ## Setup
 
@@ -32,6 +32,24 @@ You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
 - `npm run typecheck` — TypeScript check only.
 
 ## Using it
+The app has three tabs: **Library**, **Practice** and **Keyboard setup**.
+
+### Without a keyboard
+You can practice before the keyboard arrives. Play with the computer keys: the bottom row `Z S X D C V G B H N J M ,` is C3–C4, and the top row `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P` is C4–E5. You can also click the on-screen keys. The **Sound** checkbox plays notes through the computer speakers.
+
+### Library
+- Built-in songs (Amazing Grace for now) plus your imported MIDI files.
+- **Import MIDI…** lets you set the title and key and assign each track to right hand, left hand, split at middle C, or ignore. By default track 1 is the right hand and track 2 the left; a single track is split at middle C.
+- Shows last practiced date and best accuracy per song. Songs are saved in `library.json` and runs in `history.json`, next to `settings.json`.
+
+### Practice
+- Falling notes (blue = right hand, green = left hand) with measure numbers and chord symbols, and the upcoming keys highlighted on screen and sent to the light driver.
+- **Wait** mode stops until you play the right notes. **Follow** mode keeps tempo and scores hits within about a third of a beat.
+- Right / Left / Both hands. The hand you aren't practicing plays automatically if sound is on.
+- Tempo slider (20–150%), metronome, and loop a measure range. Space bar plays and pauses.
+- Accuracy = hits ÷ (hits + missed + wrong notes). Each completed run (or loop pass) is saved.
+
+### Keyboard setup
 - **Connect:** pick the keyboard's input and output. The choice is saved to `settings.json` in the app's user-data folder (`%APPDATA%\worship-piano-trainer` on Windows, `~/Library/Application Support/worship-piano-trainer` on macOS) and the app reconnects automatically when the keyboard is unplugged and replugged (matched by id, then by name).
 - **On-screen keyboard:** 48 keys from the chosen lowest key (default C3). Pressed keys turn blue; keys lit by the app show a yellow dot. Click a key to toggle its light.
 - **MIDI monitor:** every incoming (and sent) message, hex plus a decoded description, with timestamps.

@@ -4,19 +4,26 @@ const { app, BrowserWindow, session, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
+// Local JSON files in the user-data folder: settings, song library, practice history.
+const STORE_NAMES = new Set(['settings', 'library', 'history']);
+const storePath = (name) => {
+  if (!STORE_NAMES.has(name)) throw new Error(`Unknown store: ${name}`);
+  return path.join(app.getPath('userData'), `${name}.json`);
+};
 
-ipcMain.handle('settings:load', () => {
+ipcMain.handle('store:load', (_e, name) => {
   try {
-    return JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
+    return JSON.parse(fs.readFileSync(storePath(name), 'utf8'));
   } catch {
     return null;
   }
 });
 
-ipcMain.handle('settings:save', (_e, data) => {
-  fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
-  fs.writeFileSync(settingsPath(), JSON.stringify(data, null, 2));
+ipcMain.handle('store:save', (_e, name, data) => {
+  const file = storePath(name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2));
+  fs.renameSync(file + '.tmp', file);
   return true;
 });
 
