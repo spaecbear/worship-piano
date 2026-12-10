@@ -16,11 +16,12 @@ import { LibraryView } from './LibraryView';
 import { PracticeView } from './PracticeView';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
+import { RecordView } from './RecordView';
 import type { Lesson } from '../course/lessons';
 import { loadCourse, recordLessonRun, saveCourse, type CourseProgress } from '../store/course';
 
 const MAX_LOG = 300;
-type Tab = 'course' | 'lesson' | 'library' | 'practice' | 'device';
+type Tab = 'course' | 'lesson' | 'library' | 'practice' | 'record' | 'device';
 type NoteListener = (note: number, on: boolean) => void;
 
 export function App() {
@@ -191,6 +192,7 @@ export function App() {
           <button className={tab === 'course' || tab === 'lesson' ? 'on' : ''} onClick={() => setTab(lesson && tab !== 'lesson' ? 'lesson' : 'course')}>Course</button>
           <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
           <button className={tab === 'practice' ? 'on' : ''} disabled={!song} onClick={() => setTab('practice')}>Practice</button>
+          <button className={tab === 'record' ? 'on' : ''} onClick={() => setTab('record')}>Record</button>
           <button className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>Keyboard setup</button>
         </nav>
         <span className={`status ${current.in ? 'ok' : 'wait'}`}>{current.in ? 'Keyboard connected' : 'No keyboard'}</span>
@@ -281,6 +283,25 @@ export function App() {
           history={history}
           onRun={addRun}
           onBack={() => setTab('library')}
+        />
+      )}
+
+      {tab === 'record' && (
+        <RecordView
+          startNote={settings.startNote}
+          pressed={pressed}
+          subscribeNotes={subscribeNotes}
+          onKeyDown={(n) => emitNote(n, true)}
+          onKeyUp={(n) => emitNote(n, false)}
+          keyLabels={current.in ? undefined : keyMap.labels}
+          soundOn={settings.soundOn}
+          onSave={(s) => {
+            setLibrary((lib) => {
+              const next = [...lib, s];
+              saveLibrary(next);
+              return next;
+            });
+          }}
         />
       )}
 

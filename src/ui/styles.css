@@ -129,3 +129,11 @@ td.actions { display: flex; gap: 6px; justify-content: flex-end; }
 .key.black .kbd { color: #c9ccd6; bottom: 6px; }
 .kbd-controls { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .kbd-controls button { padding: 2px 8px; }
+
+.record { display: flex; flex-direction: column; gap: 12px; }
+.grid.wrap { flex-wrap: wrap; align-items: flex-end; }
+.record-buttons { margin-top: 6px; }
+button.rec { background: #d6455d; border-color: #d6455d; font-weight: 600; }
+button.rec.on { background: #262a35; border-color: #d6455d; color: #ff8a9a; }
+.big { font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff4d6a; animation: keyflash 1s infinite; }

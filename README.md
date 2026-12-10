@@ -2,7 +2,7 @@
 
 Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
 
-**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Still to do: confirm the light protocol once the keyboard arrives, add Joseph's own song, and record mode.
+**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Also built: record mode. Still to do: confirm the light protocol once the keyboard arrives, and add Joseph's own song.
 
 ## Setup
 
@@ -32,7 +32,7 @@ You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
 - `npm run typecheck` — TypeScript check only.
 
 ## Using it
-The app has four tabs: **Course**, **Library**, **Practice** and **Keyboard setup**.
+The app has five tabs: **Course**, **Library**, **Practice**, **Record** and **Keyboard setup**.
 
 ### Without a keyboard
 You can practice before the keyboard arrives by playing with the computer keys, laid out like GarageBand's Musical Typing. The letters print on the on-screen keys whenever no piano is connected.
@@ -76,6 +76,13 @@ A lesson passes when your last three runs average 90% or better, which unlocks t
 - **Transpose** by semitone or pick a target key. Notes, chord symbols and the chart all move.
 - **Chord-chart mode** (for any song with chord symbols): plays a chord shape per chord symbol, right-hand close voicing (blue) plus left-hand bass (green). Voicings use inversions so the hand moves as little as possible. *Hold chords* or *Play on each beat*. The chart shows lyrics with the current chord highlighted.
 - Accuracy = hits ÷ (hits + missed + wrong notes). Each completed run (or loop pass) is saved.
+
+### Record
+The quickest way to add your own arrangements: play a song and save it.
+
+- Set the title, tempo, time signature and (optionally) key, then press **Record**. You get one measure of count-in clicks, and the metronome can keep clicking while you play.
+- Press **Stop** to review. **Snap to** (eighth or sixteenth notes, or off) tidies the timing, and **Right hand from** sets the hand split (middle C by default). You can change both after recording.
+- **Play back**, **Save to library**, or **Download .mid**. Any library song can also be downloaded as MIDI with its **.mid** button (track 1 right hand, track 2 left), e.g. to tidy it up in MuseScore.
 
 ### Keyboard setup
 - **Connect:** pick the keyboard's input and output. The choice is saved to `settings.json` in the app's user-data folder (`%APPDATA%\worship-piano-trainer` on Windows, `~/Library/Application Support/worship-piano-trainer` on macOS) and the app reconnects automatically when the keyboard is unplugged and replugged (matched by id, then by name).

@@ -4,6 +4,7 @@ import { buildSong, type HandChoice, type ImportDraft } from '../songs/draft';
 import { IMPORT_ACCEPT, importFile } from '../songs/importFile';
 import type { Song } from '../songs/types';
 import { noteName } from '../midi/messages';
+import { downloadMidi } from '../songs/midiExport';
 
 interface Props {
   songs: Song[];
@@ -76,6 +77,7 @@ export function LibraryView({ songs, history, onOpen, onAdd, onDelete }: Props) 
                 <td>{runs.length ? `${Math.round(best * 100)}%` : '—'}</td>
                 <td className="actions">
                   <button onClick={() => onOpen(s)}>Practice</button>
+                  <button onClick={() => downloadMidi(s)} title="Download as a MIDI file">.mid</button>
                   {s.source !== 'builtin' && (
                     <button onClick={() => confirm(`Delete "${s.title}"?`) && onDelete(s)}>Delete</button>
                   )}
@@ -94,6 +96,7 @@ const SOURCE_LABEL: Record<Song['source'], string> = {
   midi: 'MIDI',
   musicxml: 'MusicXML',
   chordpro: 'chord chart',
+  recorded: 'recorded',
 };
 
 const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Am', 'Em', 'Bm', 'Dm', 'Gm', 'F#m'];
