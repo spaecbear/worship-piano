@@ -26,7 +26,7 @@ export interface ChartLine {
   chords: { name: string; col: number; index: number }[];
 }
 
-export type SongSource = 'builtin' | 'midi' | 'musicxml' | 'chordpro';
+export type SongSource = 'builtin' | 'midi' | 'musicxml' | 'chordpro' | 'recorded';
 
 export interface Song {
   id: string;

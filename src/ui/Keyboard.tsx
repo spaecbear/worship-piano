@@ -5,7 +5,7 @@ import { keyLayout } from './keyLayout';
  * Highlight kinds: R/L = upcoming note for that hand, hold = shared with the previous
  * chord (finger stays), preview = coming up next, lit = LED on (test bench).
  */
-export type KeyMark = 'R' | 'L' | 'hold' | 'preview' | 'lit';
+export type KeyMark = 'R' | 'L' | 'hold' | 'preview' | 'lit' | 'scale' | 'root';
 
 interface Props {
   startNote: number;

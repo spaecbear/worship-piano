@@ -2,7 +2,7 @@
 
 Personal desktop app that teaches worship songs on two linked Gemini PianoProdigy GPP-101 keyboards (48 keys), lighting the next keys to press. Design: `Worship piano trainer.pdf`.
 
-**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Still to do: confirm the light protocol once the keyboard arrives, add Joseph's own song, and record mode.
+**Status:** all seven milestones are built: Connect, Light test bench (protocol still unconfirmed), Play a song, Practice tools, Library, Worship extras, Introduction course. Also built: record mode. Still to do: confirm the light protocol once the keyboard arrives, and add Joseph's own song.
 
 ## Setup
 
@@ -32,7 +32,7 @@ You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
 - `npm run typecheck` — TypeScript check only.
 
 ## Using it
-The app has four tabs: **Course**, **Library**, **Practice** and **Keyboard setup**.
+The app has six tabs: **Course**, **Library**, **Practice**, **Improvise**, **Record** and **Keyboard setup**.
 
 ### Without a keyboard
 You can practice before the keyboard arrives by playing with the computer keys, laid out like GarageBand's Musical Typing. The letters print on the on-screen keys whenever no piano is connected.
@@ -77,11 +77,22 @@ A lesson passes when your last three runs average 90% or better, which unlocks t
 - **Chord-chart mode** (for any song with chord symbols): plays a chord shape per chord symbol, right-hand close voicing (blue) plus left-hand bass (green). Voicings use inversions so the hand moves as little as possible. *Hold chords* or *Play on each beat*. The chart shows lyrics with the current chord highlighted.
 - Accuracy = hits ÷ (hits + missed + wrong notes). Each completed run (or loop pass) is saved.
 
+### Improvise
+Pick a key (quick buttons for G, C, D, Am, Em, or any of the 12) and a scale: major, major pentatonic, natural minor or minor pentatonic. Every in-key note lights up on screen and on the keyboard. The **root** has its own color (orange on screen; blue LEDs vs white for the other notes, if the keyboard supports color) so you know where to end a phrase. Notes outside the key flash red, and a counter shows in-key vs outside notes.
+
+### Record
+The quickest way to add your own arrangements: play a song and save it.
+
+- Set the title, tempo, time signature and (optionally) key, then press **Record**. You get one measure of count-in clicks, and the metronome can keep clicking while you play.
+- Press **Stop** to review. **Snap to** (eighth or sixteenth notes, or off) tidies the timing, and **Right hand from** sets the hand split (middle C by default). You can change both after recording.
+- **Play back**, **Save to library**, or **Download .mid**. Any library song can also be downloaded as MIDI with its **.mid** button (track 1 right hand, track 2 left), e.g. to tidy it up in MuseScore.
+
 ### Keyboard setup
 - **Connect:** pick the keyboard's input and output. The choice is saved to `settings.json` in the app's user-data folder (`%APPDATA%\worship-piano-trainer` on Windows, `~/Library/Application Support/worship-piano-trainer` on macOS) and the app reconnects automatically when the keyboard is unplugged and replugged (matched by id, then by name).
-- **On-screen keyboard:** 48 keys from the chosen lowest key (default C3). Pressed keys turn blue; keys lit by the app show a yellow dot. Click a key to toggle its light.
+- **Keys:** how many octaves your keyboard has (2–7; default 4, two linked GPP-101s). Songs and lessons that need more keys are fitted to your range: the whole song moves by octaves if that helps, and any notes still out of range fold in by an octave. Practice shows a short notice when this happens.
+- **On-screen keyboard:** one key per real key, from the chosen lowest key (default C3). Pressed keys turn blue; keys lit by the app show a yellow dot. Click a key to toggle its light.
 - **MIDI monitor:** every incoming (and sent) message, hex plus a decoded description, with timestamps.
-- **Light test bench:** note-on/off for any key, channel and velocity; *Try all channels* (note-on on channels 1–16 at once — the design doc's first test); a 48-key sweep on one channel; and a raw hex box that accepts SysEx.
+- **Light test bench:** note-on/off for any key, channel and velocity; *Try all channels* (note-on on channels 1–16 at once — the design doc's first test); a sweep across all your keys on one channel; and a raw hex box that accepts SysEx.
 
 ## Finding the light protocol
 Follow the steps in the design doc and record what you learn in `lights.md`. When it's known, add a driver in `src/lights/` that implements `LightDriver` (`lightKey`, `clearKey`, `clearAll`) and swap it in for `NoteOnDriver` in `src/ui/App.tsx`.

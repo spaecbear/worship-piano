@@ -7,6 +7,8 @@ export interface Settings {
   outputName: string | null;
   /** MIDI note number of the leftmost on-screen key. Default C3 = 48. */
   startNote: number;
+  /** Octaves on the connected keyboard (12 keys each). One GPP-101 = 2, two linked = 4. */
+  octaves: number;
   /** Channel (1-16) used by the NoteOnDriver. */
   lightChannel: number;
   lightVelocity: number;
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   outputId: null,
   outputName: null,
   startNote: 48,
+  octaves: 4,
   lightChannel: 1,
   lightVelocity: 127,
   soundOn: true,

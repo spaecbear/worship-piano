@@ -16,11 +16,20 @@ import { LibraryView } from './LibraryView';
 import { PracticeView } from './PracticeView';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
+import { RecordView } from './RecordView';
+import { ImproviseView } from './ImproviseView';
 import type { Lesson } from '../course/lessons';
 import { loadCourse, recordLessonRun, saveCourse, type CourseProgress } from '../store/course';
 
 const MAX_LOG = 300;
-type Tab = 'course' | 'lesson' | 'library' | 'practice' | 'device';
+
+/** Lowest key, moved down by whole octaves until the whole keyboard fits in MIDI's 0-127. */
+function fitStart(start: number, octaves: number) {
+  let s = start;
+  while (s + octaves * 12 > 128 && s >= 12) s -= 12;
+  return s;
+}
+type Tab = 'course' | 'lesson' | 'library' | 'practice' | 'improvise' | 'record' | 'device';
 type NoteListener = (note: number, on: boolean) => void;
 
 export function App() {
@@ -191,6 +200,8 @@ export function App() {
           <button className={tab === 'course' || tab === 'lesson' ? 'on' : ''} onClick={() => setTab(lesson && tab !== 'lesson' ? 'lesson' : 'course')}>Course</button>
           <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
           <button className={tab === 'practice' ? 'on' : ''} disabled={!song} onClick={() => setTab('practice')}>Practice</button>
+          <button className={tab === 'improvise' ? 'on' : ''} onClick={() => setTab('improvise')}>Improvise</button>
+          <button className={tab === 'record' ? 'on' : ''} onClick={() => setTab('record')}>Record</button>
           <button className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>Keyboard setup</button>
         </nav>
         <span className={`status ${current.in ? 'ok' : 'wait'}`}>{current.in ? 'Keyboard connected' : 'No keyboard'}</span>
@@ -232,6 +243,7 @@ export function App() {
           onOpen={openLesson}
           onBack={() => setTab('course')}
           startNote={settings.startNote}
+          keyCount={settings.octaves * 12}
           pressed={pressed}
           subscribeNotes={subscribeNotes}
           onKeyDown={(n) => emitNote(n, true)}
@@ -270,6 +282,7 @@ export function App() {
           key={song.id}
           song={song}
           startNote={settings.startNote}
+          keyCount={settings.octaves * 12}
           pressed={pressed}
           subscribeNotes={subscribeNotes}
           onKeyDown={(n) => emitNote(n, true)}
@@ -284,11 +297,46 @@ export function App() {
         />
       )}
 
+      {tab === 'improvise' && (
+        <ImproviseView
+          startNote={settings.startNote}
+          keyCount={settings.octaves * 12}
+          pressed={pressed}
+          subscribeNotes={subscribeNotes}
+          onKeyDown={(n) => emitNote(n, true)}
+          onKeyUp={(n) => emitNote(n, false)}
+          keyLabels={current.in ? undefined : keyMap.labels}
+          driver={driver}
+          hasOutput={!!current.out}
+        />
+      )}
+
+      {tab === 'record' && (
+        <RecordView
+          startNote={settings.startNote}
+          keyCount={settings.octaves * 12}
+          pressed={pressed}
+          subscribeNotes={subscribeNotes}
+          onKeyDown={(n) => emitNote(n, true)}
+          onKeyUp={(n) => emitNote(n, false)}
+          keyLabels={current.in ? undefined : keyMap.labels}
+          soundOn={settings.soundOn}
+          onSave={(s) => {
+            setLibrary((lib) => {
+              const next = [...lib, s];
+              saveLibrary(next);
+              return next;
+            });
+          }}
+        />
+      )}
+
       {tab === 'device' && (
         <>
           <Keyboard
             key={litVersion}
             startNote={settings.startNote}
+            keyCount={settings.octaves * 12}
             pressed={pressed}
             marks={litMarks}
             keyLabels={current.in ? undefined : keyMap.labels}
@@ -304,6 +352,7 @@ export function App() {
                 wantedInputName={settings.inputName}
                 wantedOutputName={settings.outputName}
                 startNote={settings.startNote}
+                octaves={settings.octaves}
                 sysexEnabled={midi.sysexEnabled}
                 onInput={(p) => {
                   midi.selectInput(p?.id ?? null, p?.name ?? null);
@@ -313,11 +362,13 @@ export function App() {
                   midi.selectOutput(p?.id ?? null, p?.name ?? null);
                   update({ outputId: p?.id ?? null, outputName: p?.name ?? null });
                 }}
-                onStartNote={(n) => update({ startNote: n })}
+                onStartNote={(n) => update({ startNote: fitStart(n, settings.octaves) })}
+                onOctaves={(o) => update({ octaves: o, startNote: fitStart(settings.startNote, o) })}
               />
               <LightBench
                 driver={driver}
                 startNote={settings.startNote}
+                keyCount={settings.octaves * 12}
                 connected={!!current.out}
                 send={send}
                 onLitChange={() => {
