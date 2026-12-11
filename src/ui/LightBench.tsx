@@ -5,12 +5,13 @@ import type { NoteOnDriver } from '../lights/NoteOnDriver';
 interface Props {
   driver: NoteOnDriver;
   startNote: number;
+  keyCount: number;
   connected: boolean;
   send(bytes: number[]): void;
   onLitChange(): void;
 }
 
-export function LightBench({ driver, startNote, connected, send, onLitChange }: Props) {
+export function LightBench({ driver, startNote, keyCount, connected, send, onLitChange }: Props) {
   const [note, setNote] = useState(startNote + 12);
   const [channel, setChannel] = useState(driver.channel);
   const [velocity, setVelocity] = useState(driver.velocity);
@@ -50,7 +51,7 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
     sweepTimer.current = window.setInterval(() => {
       run(() => {
         if (i > 0) driver.clearKey(startNote + i - 1);
-        if (i >= 48) {
+        if (i >= keyCount) {
           stopSweep();
           return;
         }
@@ -107,7 +108,7 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
         {sweeping ? (
           <button onClick={() => { stopSweep(); run(() => driver.clearAll()); }}>Stop sweep</button>
         ) : (
-          <button disabled={!connected} onClick={startSweep}>Sweep 48 keys on ch {channel}</button>
+          <button disabled={!connected} onClick={startSweep}>Sweep {keyCount} keys on ch {channel}</button>
         )}
       </div>
       <label>

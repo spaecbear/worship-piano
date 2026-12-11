@@ -89,9 +89,10 @@ The quickest way to add your own arrangements: play a song and save it.
 
 ### Keyboard setup
 - **Connect:** pick the keyboard's input and output. The choice is saved to `settings.json` in the app's user-data folder (`%APPDATA%\worship-piano-trainer` on Windows, `~/Library/Application Support/worship-piano-trainer` on macOS) and the app reconnects automatically when the keyboard is unplugged and replugged (matched by id, then by name).
-- **On-screen keyboard:** 48 keys from the chosen lowest key (default C3). Pressed keys turn blue; keys lit by the app show a yellow dot. Click a key to toggle its light.
+- **Keys:** how many octaves your keyboard has (2–7; default 4, two linked GPP-101s). Songs and lessons that need more keys are fitted to your range: the whole song moves by octaves if that helps, and any notes still out of range fold in by an octave. Practice shows a short notice when this happens.
+- **On-screen keyboard:** one key per real key, from the chosen lowest key (default C3). Pressed keys turn blue; keys lit by the app show a yellow dot. Click a key to toggle its light.
 - **MIDI monitor:** every incoming (and sent) message, hex plus a decoded description, with timestamps.
-- **Light test bench:** note-on/off for any key, channel and velocity; *Try all channels* (note-on on channels 1–16 at once — the design doc's first test); a 48-key sweep on one channel; and a raw hex box that accepts SysEx.
+- **Light test bench:** note-on/off for any key, channel and velocity; *Try all channels* (note-on on channels 1–16 at once — the design doc's first test); a sweep across all your keys on one channel; and a raw hex box that accepts SysEx.
 
 ## Finding the light protocol
 Follow the steps in the design doc and record what you learn in `lights.md`. When it's known, add a driver in `src/lights/` that implements `LightDriver` (`lightKey`, `clearKey`, `clearAll`) and swap it in for `NoteOnDriver` in `src/ui/App.tsx`.

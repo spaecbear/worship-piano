@@ -5,6 +5,7 @@ import { Keyboard, type KeyMark } from './Keyboard';
 
 interface Props {
   startNote: number;
+  keyCount: number;
   pressed: ReadonlySet<number>;
   subscribeNotes(fn: (note: number, on: boolean) => void): () => void;
   onKeyDown(note: number): void;
@@ -28,12 +29,12 @@ export function ImproviseView(p: Props) {
   // On-screen marks: every scale note, roots in their own color.
   const marks = useMemo(() => {
     const m = new Map<number, KeyMark>();
-    for (let n = p.startNote; n < p.startNote + 48; n++) {
+    for (let n = p.startNote; n < p.startNote + p.keyCount; n++) {
       if (n % 12 === root) m.set(n, 'root');
       else if (pcs.has(n % 12)) m.set(n, 'scale');
     }
     return m;
-  }, [p.startNote, root, pcs]);
+  }, [p.startNote, p.keyCount, root, pcs]);
 
   // Keyboard lights follow the marks; cleared when leaving the tab.
   useEffect(() => {
@@ -128,6 +129,7 @@ export function ImproviseView(p: Props) {
 
       <Keyboard
         startNote={p.startNote}
+        keyCount={p.keyCount}
         pressed={p.pressed}
         marks={marks}
         keyLabels={p.keyLabels}

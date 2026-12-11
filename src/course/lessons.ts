@@ -68,8 +68,9 @@ function chordNotes(beat: number, pitches: number[], len: number, hand: Hand, fi
 
 // ---- 1. Keyboard map -------------------------------------------------------
 function lesson1(): Lesson {
-  // Range of the 48-key keyboard starting at C3.
-  const all = Array.from({ length: 48 }, (_, i) => 48 + i);
+  // Every copy from C1 to B7; the practice view folds these onto the keys you actually have
+  // (and drops duplicates), so each round lights exactly the notes on your keyboard.
+  const all = Array.from({ length: 84 }, (_, i) => 24 + i);
   const rounds: [string, number][] = [
     ['Every C', 0], ['Every F', 5], ['Every D', 2], ['Every G', 7], ['Every E', 4], ['Every A', 9], ['Every B', 11],
     ['Every F# (sharp: the black key just right of F)', 6], ['Every Bb (flat: the black key just left of B)', 10],

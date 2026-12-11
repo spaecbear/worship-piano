@@ -8,6 +8,7 @@ import { Keyboard } from './Keyboard';
 
 interface Props {
   startNote: number;
+  keyCount: number;
   pressed: ReadonlySet<number>;
   subscribeNotes(fn: (note: number, on: boolean) => void): () => void;
   onKeyDown(note: number): void;
@@ -175,7 +176,7 @@ export function RecordView(p: Props) {
         </div>
       </section>
 
-      <Keyboard startNote={p.startNote} pressed={p.pressed} keyLabels={p.keyLabels} onKeyDown={p.onKeyDown} onKeyUp={p.onKeyUp} />
+      <Keyboard startNote={p.startNote} keyCount={p.keyCount} pressed={p.pressed} keyLabels={p.keyLabels} onKeyDown={p.onKeyDown} onKeyUp={p.onKeyUp} />
 
       {phase === 'review' && (
         <section className="panel">

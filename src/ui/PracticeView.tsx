@@ -8,6 +8,7 @@ import { transposeSong, semitonesBetween } from '../songs/transpose';
 import { chordChartSong, type ChartStyle } from '../songs/chordChart';
 import { transposeKey } from '../songs/chords';
 import { ChordChart, chordIndexAt } from './ChordChart';
+import { fitToRange } from '../songs/fitRange';
 import type { Lesson } from '../course/lessons';
 import { FallingNotes, type FallingNotesHandle } from './FallingNotes';
 import { Keyboard, type KeyMark } from './Keyboard';
@@ -15,6 +16,7 @@ import { Keyboard, type KeyMark } from './Keyboard';
 interface Props {
   song: Song;
   startNote: number;
+  keyCount: number;
   pressed: ReadonlySet<number>;
   subscribeNotes(fn: (note: number, on: boolean) => void): () => void;
   onKeyDown(note: number): void;
@@ -47,10 +49,13 @@ export function PracticeView(p: Props) {
   const lesson = p.lesson;
   const [chartStyle, setChartStyle] = useState<ChartStyle>('pad');
   const [chordIdx, setChordIdx] = useState(-1);
-  const song = useMemo(() => {
+  // Transpose, optionally switch to chord-chart notes, then fit to the keys this keyboard has.
+  const fit = useMemo(() => {
     const t = transposeSong(p.song, transpose);
-    return chartMode && hasChords ? chordChartSong(t, chartStyle) : t;
-  }, [p.song, transpose, chartMode, chartStyle, hasChords]);
+    const s = chartMode && hasChords ? chordChartSong(t, chartStyle) : t;
+    return fitToRange(s, p.startNote, p.startNote + p.keyCount - 1);
+  }, [p.song, transpose, chartMode, chartStyle, hasChords, p.startNote, p.keyCount]);
+  const song = fit.song;
 
   const [opts, setOpts] = useState<PracticeOptions>(lesson?.options ?? DEFAULT_OPTS);
   const [playing, setPlaying] = useState(false);
@@ -261,13 +266,24 @@ export function PracticeView(p: Props) {
 
       {hasChords && (chartMode || p.song.chart || lesson) && <ChordChart song={song} current={chordIdx} />}
 
-      <FallingNotes ref={canvas} startNote={p.startNote} />
+      {!lesson && (fit.shift !== 0 || fit.folded > 0) && (
+        <p className="hint fit-note">
+          Fitted to your {p.keyCount}-key keyboard:
+          {fit.shift !== 0 && ` played ${Math.abs(fit.shift / 12)} octave${Math.abs(fit.shift) > 12 ? 's' : ''} ${fit.shift > 0 ? 'higher' : 'lower'}`}
+          {fit.shift !== 0 && fit.folded > 0 && ','}
+          {fit.folded > 0 && ` ${fit.folded} note${fit.folded > 1 ? 's' : ''} moved by an octave to stay on the keys`}.
+          {' '}Change the lowest key or number of octaves in Keyboard setup.
+        </p>
+      )}
+
+      <FallingNotes ref={canvas} startNote={p.startNote} keyCount={p.keyCount} />
       <Keyboard
         startNote={p.startNote}
+        keyCount={p.keyCount}
         pressed={p.pressed}
         marks={marks}
-        fingers={new Map([...Object.entries(lesson?.staticFingers ?? {}).map(([k, v]) => [Number(k), v] as [number, string]), ...fingers])}
-        flash={p.flashOn && lesson?.flash ? new Set(lesson.flash) : undefined}
+        fingers={new Map([...Object.entries(lesson?.staticFingers ?? {}).map(([k, v]) => [Number(k) + fit.shift, v] as [number, string]), ...fingers])}
+        flash={p.flashOn && lesson?.flash ? new Set(lesson.flash.map((n) => n + fit.shift)) : undefined}
         keyLabels={p.keyLabels}
         onKeyDown={p.onKeyDown}
         onKeyUp={p.onKeyUp}
