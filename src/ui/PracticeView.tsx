@@ -305,7 +305,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
   );
 }
 
-const LIGHT_COLOR: Record<KeyMark, string> = { R: 'blue', L: 'green', hold: 'blue', preview: 'white', lit: 'white' };
+const LIGHT_COLOR: Record<KeyMark, string> = { R: 'blue', L: 'green', hold: 'blue', preview: 'white', lit: 'white', scale: 'white', root: 'blue' };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const clampInt = (s: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(s) || lo)));

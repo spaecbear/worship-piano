@@ -32,7 +32,7 @@ You need [Node.js](https://nodejs.org) 20 or newer (LTS installer).
 - `npm run typecheck` — TypeScript check only.
 
 ## Using it
-The app has five tabs: **Course**, **Library**, **Practice**, **Record** and **Keyboard setup**.
+The app has six tabs: **Course**, **Library**, **Practice**, **Improvise**, **Record** and **Keyboard setup**.
 
 ### Without a keyboard
 You can practice before the keyboard arrives by playing with the computer keys, laid out like GarageBand's Musical Typing. The letters print on the on-screen keys whenever no piano is connected.
@@ -76,6 +76,9 @@ A lesson passes when your last three runs average 90% or better, which unlocks t
 - **Transpose** by semitone or pick a target key. Notes, chord symbols and the chart all move.
 - **Chord-chart mode** (for any song with chord symbols): plays a chord shape per chord symbol, right-hand close voicing (blue) plus left-hand bass (green). Voicings use inversions so the hand moves as little as possible. *Hold chords* or *Play on each beat*. The chart shows lyrics with the current chord highlighted.
 - Accuracy = hits ÷ (hits + missed + wrong notes). Each completed run (or loop pass) is saved.
+
+### Improvise
+Pick a key (quick buttons for G, C, D, Am, Em, or any of the 12) and a scale: major, major pentatonic, natural minor or minor pentatonic. Every in-key note lights up on screen and on the keyboard. The **root** has its own color (orange on screen; blue LEDs vs white for the other notes, if the keyboard supports color) so you know where to end a phrase. Notes outside the key flash red, and a counter shows in-key vs outside notes.
 
 ### Record
 The quickest way to add your own arrangements: play a song and save it.

@@ -137,3 +137,16 @@ button.rec { background: #d6455d; border-color: #d6455d; font-weight: 600; }
 button.rec.on { background: #262a35; border-color: #d6455d; color: #ff8a9a; }
 .big { font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff4d6a; animation: keyflash 1s infinite; }
+
+.improvise { display: flex; flex-direction: column; gap: 12px; }
+.key.mark-scale { background: #a9c8ff; }
+.key.black.mark-scale { background: #3f6fc4; }
+.key.mark-root { background: #ffb347; }
+.key.black.mark-root { background: #d9822b; }
+.key.pressed.mark-scale, .key.pressed.mark-root { background: var(--accent); }
+.improvise .key.pressed:not(.mark-scale):not(.mark-root) { background: #ff5d6c; }
+.improv-key { margin: 8px 0 4px; }
+.root-name { color: #ffb347; font-weight: 700; }
+.quick-keys { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 12px; }
+.quick-keys button { padding: 3px 9px; }
+.quick-keys button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
