@@ -16,6 +16,7 @@ export interface Settings {
   /** Play notes through the computer's speakers (in case the keyboard is silent). */
   soundOn: boolean;
   volume: number;
+  instrument: 'grand' | 'soft-grand' | 'electric' | 'simple';
   /** Lowest note (a C) of the computer-keyboard home row. */
   kbBase: number;
   /** Number keys 1-8 play left-hand C3..C4. */
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lightProtocol: 'noteon',
   soundOn: true,
   volume: 0.5,
+  instrument: 'grand',
   kbBase: 60,
   kbSplit: false,
 };

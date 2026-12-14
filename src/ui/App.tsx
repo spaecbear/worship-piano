@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../
 import { loadHistory, loadLibrary, saveHistory, saveLibrary, type RunRecord } from '../store/library';
 import { BUILTIN_SONGS } from '../songs/builtin';
 import type { Song } from '../songs/types';
-import { setVolume, startNote, stopNote } from '../engine/audio';
+import { INSTRUMENTS, setInstrument, setVolume, startNote, stopNote, type InstrumentId } from '../engine/audio';
 import { Keyboard, type KeyMark } from './Keyboard';
 import { DevicePanel } from './DevicePanel';
 import { MidiMonitor, type LogEntry } from './MidiMonitor';
@@ -109,6 +109,7 @@ export function App() {
       setLibrary(lib);
       setHistory(hist);
       setVolume(s.volume);
+      setInstrument(s.instrument);
       driver.channel = s.lightChannel;
       driver.velocity = s.lightVelocity;
       driver.protocol = s.lightProtocol ?? 'noteon';
@@ -246,6 +247,19 @@ export function App() {
             update({ volume: v });
           }}
         />
+        <select
+          value={settings.instrument}
+          title="Sound"
+          onChange={(e) => {
+            const id = e.target.value as InstrumentId;
+            setInstrument(id);
+            update({ instrument: id });
+          }}
+        >
+          {INSTRUMENTS.map((i) => (
+            <option key={i.id} value={i.id}>{i.name}</option>
+          ))}
+        </select>
         {error && <span className="warn">{error}</span>}
       </header>
 

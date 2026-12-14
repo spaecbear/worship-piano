@@ -123,3 +123,8 @@ npm run import-hymns -- path/to/folder
 | `src/engine/` | Practice engine and audio |
 | `src/course/` | The nine lessons |
 | `tools/` | Hymn importer (dev only) |
+
+## Sounds
+The sound menu in the header picks the instrument used for your playing, autoplay and playback: **Grand piano** (sampled), **Soft grand** (the same samples, mellower), **Electric piano** (synthesized) and **Simple tone**.
+
+Piano samples: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), via the `@audio-samples/piano-mp3-velocity8` package. They are bundled in `public/samples/grand` so they work offline.
