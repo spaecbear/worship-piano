@@ -52,6 +52,8 @@ export function App() {
   settingsRef.current = settings;
 
   const addLog = useCallback((dir: 'in' | 'out', bytes: number[], time = performance.now()) => {
+    // The PianoProdigy sends this heartbeat every ~2 s; it would bury everything else.
+    if (dir === 'in' && bytes.join() === [0xf0, 0x0d, 0x4d, 0x4c, 0x64, 0x4e, 0xf7].join()) return;
     setLog((l) => [{ id: logId.current++, time, dir, bytes }, ...l].slice(0, MAX_LOG));
   }, []);
 
