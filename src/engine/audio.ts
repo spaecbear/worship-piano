@@ -100,12 +100,12 @@ function makeVoice(note: number, velocity: number, seconds?: number): Voice {
     node.connect(gain);
     const peak = (instrument === 'soft-grand' ? 0.55 : 0.6) * (0.25 + 0.75 * v);
     gain.gain.setValueAtTime(peak, t);
+    src.start(t); // must come before stop(), which throws otherwise
     if (seconds !== undefined) {
       gain.gain.setValueAtTime(peak, t + seconds);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.4);
       src.stop(t + seconds + 0.45);
     }
-    src.start(t);
     sources.push(src);
   } else if (instrument === 'electric') {
     // Two-operator FM: a sine carrier with a decaying modulator gives the bell-like Rhodes attack.
@@ -144,9 +144,9 @@ function makeVoice(note: number, velocity: number, seconds?: number): Voice {
     gain.gain.linearRampToValueAtTime(peak, t + 0.01);
     if (seconds !== undefined) {
       gain.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.15, seconds));
-      osc.stop(t + seconds + 0.05);
-    } else gain.gain.exponentialRampToValueAtTime(peak * 0.3, t + 1.2);
+    } else gain.gain.exponentialRampToValueAtTime(Math.max(peak * 0.3, 0.0001), t + 1.2);
     osc.start(t);
+    if (seconds !== undefined) osc.stop(t + seconds + 0.05);
     sources.push(osc);
   }
   out.connect(master);
@@ -173,7 +173,11 @@ const freq = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
 /** Start a sustained note (stopped by stopNote). */
 export function startNote(note: number, velocity = 100) {
   stopNote(note);
-  voices.set(note, makeVoice(note, velocity));
+  try {
+    voices.set(note, makeVoice(note, Math.max(1, velocity)));
+  } catch (e) {
+    console.warn('startNote failed', e); // a sound glitch must never block note input
+  }
 }
 
 export function stopNote(note: number) {
@@ -189,7 +193,11 @@ export function stopNote(note: number) {
 
 /** Fire-and-forget note of a fixed length in seconds. */
 export function playNote(note: number, seconds: number, velocity = 80) {
-  makeVoice(note, velocity, seconds);
+  try {
+    makeVoice(note, velocity, seconds);
+  } catch (e) {
+    console.warn('playNote failed', e); // a sound glitch must never stop practice
+  }
 }
 
 export function click(accent: boolean) {
