@@ -96,6 +96,7 @@ export function App() {
       setVolume(s.volume);
       driver.channel = s.lightChannel;
       driver.velocity = s.lightVelocity;
+      driver.protocol = s.lightProtocol ?? 'noteon';
       try {
         await midi.init();
         midi.selectInput(s.inputId, s.inputName);
@@ -373,8 +374,12 @@ export function App() {
                 send={send}
                 onLitChange={() => {
                   setLitVersion((v) => v + 1);
-                  if (driver.channel !== settings.lightChannel || driver.velocity !== settings.lightVelocity)
-                    update({ lightChannel: driver.channel, lightVelocity: driver.velocity });
+                  if (
+                    driver.channel !== settings.lightChannel ||
+                    driver.velocity !== settings.lightVelocity ||
+                    driver.protocol !== settings.lightProtocol
+                  )
+                    update({ lightChannel: driver.channel, lightVelocity: driver.velocity, lightProtocol: driver.protocol });
                 }}
               />
             </div>

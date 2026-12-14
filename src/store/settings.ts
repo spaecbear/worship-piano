@@ -12,6 +12,7 @@ export interface Settings {
   /** Channel (1-16) used by the NoteOnDriver. */
   lightChannel: number;
   lightVelocity: number;
+  lightProtocol: 'noteon' | 'poppiano';
   /** Play notes through the computer's speakers (in case the keyboard is silent). */
   soundOn: boolean;
   volume: number;
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   octaves: 4,
   lightChannel: 1,
   lightVelocity: 127,
+  lightProtocol: 'noteon',
   soundOn: true,
   volume: 0.5,
   kbBase: 60,
