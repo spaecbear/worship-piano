@@ -21,7 +21,7 @@ import { ImproviseView } from './ImproviseView';
 import type { Lesson } from '../course/lessons';
 import { loadCourse, recordLessonRun, saveCourse, type CourseProgress } from '../store/course';
 
-const MAX_LOG = 300;
+const MAX_LOG = 2000;
 
 /** Lowest key, moved down by whole octaves until the whole keyboard fits in MIDI's 0-127. */
 function fitStart(start: number, octaves: number) {
@@ -379,7 +379,11 @@ export function App() {
               />
             </div>
             <div className="col">
-              <MidiMonitor log={log} onClear={() => setLog([])} />
+              <MidiMonitor
+                log={log}
+                onClear={() => setLog([])}
+                header={`Worship Piano Trainer MIDI log, ${new Date().toISOString()}\nInput: ${settings.inputName ?? 'none'}\nOutput: ${settings.outputName ?? 'none'}\nLight channel ${settings.lightChannel}, velocity ${settings.lightVelocity}`}
+              />
             </div>
           </div>
         </>
