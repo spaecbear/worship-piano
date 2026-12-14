@@ -41,13 +41,25 @@ export function App() {
   const [pressed, setPressed] = useState<Set<number>>(new Set());
   const [log, setLog] = useState<LogEntry[]>([]);
   const [litVersion, setLitVersion] = useState(0);
-  const [tab, setTab] = useState<Tab>('course');
+  const [tab, setTabState] = useState<Tab>('course');
   const [course, setCourse] = useState<CourseProgress>({});
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [library, setLibrary] = useState<Song[]>([]);
   const [history, setHistory] = useState<RunRecord[]>([]);
   const [song, setSong] = useState<Song | null>(null);
+  // Turn every light off before switching tabs, so keys lit by the old tab don't
+  // linger. Done here (not in an effect) so it runs before the new tab lights its keys.
+  const setTab = useCallback((t: Tab) => {
+    try {
+      driverRef.current?.clearAll();
+    } catch {
+      /* no output */
+    }
+    setLitVersion((v) => v + 1);
+    setTabState(t);
+  }, []);
   const logId = useRef(0);
+  const driverRef = useRef<NoteOnDriver | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -66,6 +78,7 @@ export function App() {
   );
 
   const driver = useMemo(() => new NoteOnDriver(send), [send]);
+  driverRef.current = driver;
 
   // --- Note input bus: MIDI keyboard, computer keyboard, and on-screen clicks all feed here.
   const listeners = useRef(new Set<NoteListener>());
