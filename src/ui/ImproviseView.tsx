@@ -18,11 +18,43 @@ interface Props {
 /** LED colors, if the keyboard supports color: roots stand out from the other scale notes. */
 const LIGHT = { root: 'blue', scale: 'white' } as const;
 
+/**
+ * How roots show on the keyboard. Single-colour keyboards (like the PianoProdigy)
+ * can only turn a key on or off, so roots stand out by blinking or by being the
+ * only keys lit.
+ */
+type RootStyle = 'blink' | 'only' | 'steady';
+const ROOT_STYLES: { id: RootStyle; label: string; hint: string }[] = [
+  { id: 'blink', label: 'Blink roots', hint: 'Scale keys stay lit; roots blink.' },
+  { id: 'only', label: 'Roots only', hint: 'Only the roots are lit: find the rest by ear.' },
+  { id: 'steady', label: 'All steady', hint: 'Every scale key lit the same way.' },
+];
+const BLINK_MS = 450;
+
+function loadRootStyle(): RootStyle {
+  try {
+    const v = localStorage.getItem('improvise.rootStyle');
+    if (v === 'blink' || v === 'only' || v === 'steady') return v;
+  } catch {
+    /* storage unavailable */
+  }
+  return 'blink';
+}
+
 export function ImproviseView(p: Props) {
   const [root, setRoot] = useState(7); // G
   const [scaleId, setScaleId] = useState('major');
   const [inKey, setInKey] = useState(0);
   const [outside, setOutside] = useState(0);
+  const [rootStyle, setRootStyleState] = useState<RootStyle>(loadRootStyle);
+  const setRootStyle = (s: RootStyle) => {
+    setRootStyleState(s);
+    try {
+      localStorage.setItem('improvise.rootStyle', s);
+    } catch {
+      /* ignore */
+    }
+  };
   const scale = SCALES.find((s) => s.id === scaleId)!;
   const pcs = useMemo(() => new Set(scalePcs(root, scale)), [root, scale]);
 
@@ -39,20 +71,37 @@ export function ImproviseView(p: Props) {
   // Keyboard lights follow the marks; cleared when leaving the tab.
   useEffect(() => {
     if (!p.hasOutput) return;
+    const roots = [...marks].filter(([, m]) => m === 'root').map(([n]) => n);
+    let timer: number | undefined;
     try {
       p.driver.clearAll();
-      for (const [n, m] of marks) p.driver.lightKey(n, m === 'root' ? LIGHT.root : LIGHT.scale);
+      for (const [n, m] of marks) {
+        if (m === 'root') p.driver.lightKey(n, LIGHT.root);
+        else if (rootStyle !== 'only') p.driver.lightKey(n, LIGHT.scale);
+      }
+      if (rootStyle === 'blink') {
+        let on = true;
+        timer = window.setInterval(() => {
+          on = !on;
+          try {
+            for (const n of roots) on ? p.driver.lightKey(n, LIGHT.root) : p.driver.clearKey(n);
+          } catch {
+            /* output went away */
+          }
+        }, BLINK_MS);
+      }
     } catch {
       /* output went away */
     }
     return () => {
+      if (timer !== undefined) clearInterval(timer);
       try {
         p.driver.clearAll();
       } catch {
         /* ignore */
       }
     };
-  }, [marks, p.driver, p.hasOutput]);
+  }, [marks, p.driver, p.hasOutput, rootStyle]);
 
   // Count in-key vs outside notes, just for feedback.
   const pcsRef = useRef(pcs);
@@ -121,6 +170,17 @@ export function ImproviseView(p: Props) {
             <span key={n} className={i === 0 ? 'root-name' : ''}>{n}{i < names.length - 1 ? ' · ' : ''}</span>
           ))}
         </p>
+        <div className="toolbar">
+          <span className="hint">Roots on the piano:</span>
+          <div className="seg">
+            {ROOT_STYLES.map((s) => (
+              <button key={s.id} className={s.id === rootStyle ? 'on' : ''} title={s.hint} onClick={() => setRootStyle(s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <span className="hint">{ROOT_STYLES.find((s) => s.id === rootStyle)!.hint}</span>
+        </div>
         <p className="hint">
           {scale.tip} The <span className="root-name">{names[0]}</span> keys (orange) are the root: end your phrase there and it
           sounds finished.
