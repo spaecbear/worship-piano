@@ -41,6 +41,9 @@ const DEFAULT_OPTS: PracticeOptions = { mode: 'wait', hands: 'right', tempo: 70,
 const MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
 
+/** How long a repeated key goes dark before lighting again. */
+const REPEAT_BLINK_MS = 180;
+
 export function PracticeView(p: Props) {
   const hasChords = !!p.song.chords?.length;
   const chartOnly = p.song.notes.length === 0;
@@ -70,8 +73,8 @@ export function PracticeView(p: Props) {
   const canvas = useRef<FallingNotesHandle>(null);
 
   // Refs so the animation loop and engine callbacks always see current values.
-  const cfg = useRef({ metronome, soundOn: p.soundOn, opts, onRun: p.onRun });
-  cfg.current = { metronome, soundOn: p.soundOn, opts, onRun: p.onRun };
+  const cfg = useRef({ metronome, soundOn: p.soundOn, opts, onRun: p.onRun, isLesson: false });
+  cfg.current = { metronome, soundOn: p.soundOn, opts, onRun: p.onRun, isLesson: !!lesson };
 
   const engine = useMemo(
     () =>
@@ -90,6 +93,12 @@ export function PracticeView(p: Props) {
             mode: o.mode,
             tempo: o.tempo,
           });
+          // A song stops at the end (back at the start, ready to go again). Loops and
+          // course lessons keep repeating, since they're meant to be run several times.
+          if (!o.loop && !cfg.current.isLesson) {
+            engine.playing = false;
+            setPlaying(false);
+          }
         },
       }),
     [song],
@@ -115,6 +124,8 @@ export function PracticeView(p: Props) {
 
   // Animation loop: advance engine, draw, and sync the upcoming-key lights.
   const lit = useRef(new Map<number, KeyMark>());
+  const litStart = useRef(new Map<number, number>());
+  const blinkUntil = useRef(new Map<number, number>());
   const previewBeats = lesson?.previewBeats ?? 0;
   useEffect(() => {
     let raf = 0;
@@ -127,8 +138,32 @@ export function PracticeView(p: Props) {
 
       const up = engine.upcoming();
       const next = new Map<number, KeyMark>();
-      if (previewBeats) for (const n of engine.preview(previewBeats)) next.set(n.pitch, 'preview');
-      for (const n of up) next.set(n.pitch, n.tag === 'hold' ? 'hold' : n.hand);
+      const starts = new Map<number, number>();
+      if (previewBeats)
+        for (const n of engine.preview(previewBeats)) {
+          next.set(n.pitch, 'preview');
+          starts.set(n.pitch, n.startBeat);
+        }
+      for (const n of up) {
+        next.set(n.pitch, n.tag === 'hold' ? 'hold' : n.hand);
+        starts.set(n.pitch, n.startBeat);
+      }
+      // Same key needed again (a repeated note, e.g. a left-hand drone): blink it
+      // off briefly so it's clear it must be pressed again. 'hold' keys stay down
+      // on purpose, so they don't blink.
+      for (const [k, start] of starts) {
+        const prev = litStart.current.get(k);
+        if (prev !== undefined && prev !== start && next.get(k) !== 'hold' && !blinkUntil.current.has(k))
+          blinkUntil.current.set(k, now + REPEAT_BLINK_MS);
+      }
+      for (const [k, until] of blinkUntil.current) {
+        if (now >= until) blinkUntil.current.delete(k);
+        else {
+          next.delete(k);
+          starts.delete(k);
+        }
+      }
+      litStart.current = starts;
       if (!sameMap(next, lit.current)) {
         if (p.hasOutput) {
           try {
@@ -157,6 +192,8 @@ export function PracticeView(p: Props) {
         }
       }
       lit.current = new Map();
+      litStart.current = new Map();
+      blinkUntil.current = new Map();
     };
   }, [engine, p.driver, p.hasOutput]);
 
