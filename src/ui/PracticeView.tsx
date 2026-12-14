@@ -41,8 +41,8 @@ const DEFAULT_OPTS: PracticeOptions = { mode: 'wait', hands: 'right', tempo: 70,
 const MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
 
-/** How long a repeated key goes dark before lighting again. */
-const REPEAT_BLINK_MS = 180;
+/** How long a repeated key goes dark (at least; longer while it is still held) before lighting again. */
+const REPEAT_BLINK_MS = 250;
 
 export function PracticeView(p: Props) {
   const hasChords = !!p.song.chords?.length;
@@ -125,6 +125,8 @@ export function PracticeView(p: Props) {
   // Animation loop: advance engine, draw, and sync the upcoming-key lights.
   const lit = useRef(new Map<number, KeyMark>());
   const litStart = useRef(new Map<number, number>());
+  const pressedRef = useRef(p.pressed);
+  pressedRef.current = p.pressed;
   const blinkUntil = useRef(new Map<number, number>());
   const previewBeats = lesson?.previewBeats ?? 0;
   useEffect(() => {
@@ -157,7 +159,9 @@ export function PracticeView(p: Props) {
           blinkUntil.current.set(k, now + REPEAT_BLINK_MS);
       }
       for (const [k, until] of blinkUntil.current) {
-        if (now >= until) blinkUntil.current.delete(k);
+        // Stay dark while the key is still held from the last press, so the
+        // relight is visible when the finger lifts.
+        if (now >= until && !pressedRef.current.has(k)) blinkUntil.current.delete(k);
         else {
           next.delete(k);
           starts.delete(k);
