@@ -151,3 +151,7 @@ button.rec.on { background: #262a35; border-color: #d6455d; color: #ff8a9a; }
 .quick-keys button { padding: 3px 9px; }
 .quick-keys button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .fit-note { margin: 0; color: var(--warn); }
+
+.lesson-why { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--accent, #6aa0ff); background: rgba(255,255,255,0.03); border-radius: 4px; }
+.lesson-why summary { cursor: pointer; font-weight: 600; }
+.lesson-why p { margin: 6px 0; line-height: 1.45; }
