@@ -109,9 +109,9 @@ export class PracticeEngine {
     }
   }
 
-  /** Feed a key press from the keyboard. */
-  noteOn(pitch: number) {
-    if (!this.playing) return;
+  /** Feed a key press from the keyboard. Returns whether it was a correct note. */
+  noteOn(pitch: number): 'hit' | 'wrong' | null {
+    if (!this.playing) return null;
     if (this.opts.mode === 'wait') {
       const step = this.steps[this.stepIndex];
       if (step?.remaining.has(pitch)) {
@@ -121,10 +121,10 @@ export class PracticeEngine {
           step.notes.forEach((n) => this.hitNotes.add(n));
           this.stepIndex++;
         }
-      } else {
-        this.wrong++;
+        return 'hit';
       }
-      return;
+      this.wrong++;
+      return 'wrong';
     }
     // follow mode: match the nearest unhit note of this pitch inside the timing window
     const candidates = this.steps
@@ -133,9 +133,10 @@ export class PracticeEngine {
     if (candidates.length) {
       this.hitNotes.add(candidates[0]);
       this.hits++;
-    } else {
-      this.wrong++;
+      return 'hit';
     }
+    this.wrong++;
+    return 'wrong';
   }
 
   /** Pitches to light now: the next step in wait mode, notes about to start in follow mode. */

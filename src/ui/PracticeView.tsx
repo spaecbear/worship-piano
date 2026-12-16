@@ -43,6 +43,18 @@ const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'A
 
 /** How long a repeated key goes dark (at least; longer while it is still held) before lighting again. */
 const REPEAT_BLINK_MS = 250;
+/** Advanced mode: how long a correct key stays lit (at least; longer while held), a wrong key shows red, and a hint shows. */
+const OK_MS = 350;
+const WRONG_MS = 350;
+const HINT_MS = 2000;
+
+function loadAdvanced(): boolean {
+  try {
+    return localStorage.getItem('practice.advanced') === '1';
+  } catch {
+    return false;
+  }
+}
 
 export function PracticeView(p: Props) {
   const hasChords = !!p.song.chords?.length;
@@ -68,6 +80,29 @@ export function PracticeView(p: Props) {
   const [loopFrom, setLoopFrom] = useState(1);
   const [loopTo, setLoopTo] = useState(Math.min(4, measureCount(song)));
   const [marks, setMarks] = useState<Map<number, KeyMark>>(new Map());
+  // Advanced: no lights for what's next; keys light only to confirm a correct note.
+  const [advanced, setAdvancedState] = useState(loadAdvanced);
+  const setAdvanced = (on: boolean) => {
+    setAdvancedState(on);
+    try {
+      localStorage.setItem('practice.advanced', on ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+  const [showNotes, setShowNotes] = useState(false);
+  const [hints, setHints] = useState(0);
+  const advancedRef = useRef(advanced);
+  advancedRef.current = advanced;
+  const hintsRef = useRef(0);
+  hintsRef.current = hints;
+  const okUntil = useRef(new Map<number, number>());
+  const wrongUntil = useRef(new Map<number, number>());
+  const hintUntil = useRef(0);
+  const showHint = () => {
+    hintUntil.current = performance.now() + HINT_MS;
+    setHints((h) => h + 1);
+  };
   const [live, setLive] = useState<RunResult>({ accuracy: 0, hits: 0, misses: 0, wrong: 0 });
   const [lastRun, setLastRun] = useState<RunResult | null>(null);
   const canvas = useRef<FallingNotesHandle>(null);
@@ -92,7 +127,9 @@ export function PracticeView(p: Props) {
             hands: o.hands,
             mode: o.mode,
             tempo: o.tempo,
+            ...(advancedRef.current ? { advanced: true, hints: hintsRef.current } : {}),
           });
+          setHints(0);
           // A song stops at the end (back at the start, ready to go again). Loops and
           // course lessons keep repeating, since they're meant to be run several times.
           if (!o.loop && !cfg.current.isLesson) {
@@ -120,7 +157,18 @@ export function PracticeView(p: Props) {
     setOpts((o) => ({ ...o, loop: loopOn ? { from: Math.min(loopFrom, loopTo), to: Math.max(loopFrom, loopTo) } : null }));
   }, [loopOn, loopFrom, loopTo]);
 
-  useEffect(() => p.subscribeNotes((note, on) => on && engine.noteOn(note)), [engine, p.subscribeNotes]);
+  useEffect(
+    () =>
+      p.subscribeNotes((note, on) => {
+        if (!on) return;
+        const r = engine.noteOn(note);
+        if (!advancedRef.current || !r) return;
+        const now = performance.now();
+        if (r === 'hit') okUntil.current.set(note, now + OK_MS);
+        else wrongUntil.current.set(note, now + WRONG_MS);
+      }),
+    [engine, p.subscribeNotes],
+  );
 
   // Animation loop: advance engine, draw, and sync the upcoming-key lights.
   const lit = useRef(new Map<number, KeyMark>());
@@ -168,18 +216,32 @@ export function PracticeView(p: Props) {
         }
       }
       litStart.current = starts;
+
+      if (advancedRef.current && now >= hintUntil.current) {
+        // Hide what's next: only confirm correct keys (lit) and flag wrong ones (screen only).
+        next.clear();
+        for (const [k, until] of okUntil.current) {
+          if (now < until || pressedRef.current.has(k)) next.set(k, 'ok');
+          else okUntil.current.delete(k);
+        }
+        for (const [k, until] of wrongUntil.current) {
+          if (now < until) next.has(k) || next.set(k, 'wrong');
+          else wrongUntil.current.delete(k);
+        }
+      }
       if (!sameMap(next, lit.current)) {
         if (p.hasOutput) {
           try {
             for (const k of lit.current.keys()) if (!next.has(k)) p.driver.clearKey(k);
-            for (const [k, m] of next) if (lit.current.get(k) !== m) p.driver.lightKey(k, LIGHT_COLOR[m]);
+            for (const k of lit.current.keys()) if (next.get(k) === 'wrong' && lit.current.get(k) !== 'wrong') p.driver.clearKey(k);
+            for (const [k, m] of next) if (m !== 'wrong' && lit.current.get(k) !== m) p.driver.lightKey(k, LIGHT_COLOR[m]);
           } catch {
             /* output went away; the Device tab shows status */
           }
         }
         lit.current = next;
         setMarks(new Map(next));
-        setFingers(new Map(up.filter((n) => n.finger).map((n) => [n.pitch, String(n.finger)])));
+        setFingers(advancedRef.current && now >= hintUntil.current ? new Map() : new Map(up.filter((n) => n.finger).map((n) => [n.pitch, String(n.finger)])));
       }
       if (++frame % 10 === 0) setLive(engine.score);
       setChordIdx(chordIndexAt(engine.song, engine.position));
@@ -208,14 +270,19 @@ export function PracticeView(p: Props) {
   const restart = () => {
     engine.restart();
     setLastRun(null);
+    setHints(0);
   };
 
   // space = play/pause
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.code === 'Space') {
         e.preventDefault();
         toggle();
+      } else if (e.code === 'Slash' && advancedRef.current) {
+        e.preventDefault();
+        showHint();
       }
     };
     window.addEventListener('keydown', h);
@@ -256,6 +323,19 @@ export function PracticeView(p: Props) {
           Tempo {opts.tempo}% ({effectiveBpm} bpm)
           <input type="range" min={20} max={150} step={5} value={opts.tempo} onChange={(e) => setOpts({ ...opts, tempo: Number(e.target.value) })} />
         </label>
+        <Seg
+          value={advanced ? 'advanced' : 'guided'}
+          options={[['guided', 'Guided'], ['advanced', 'Advanced']]}
+          onChange={(v) => setAdvanced(v === 'advanced')}
+        />
+        {advanced && (
+          <>
+            <button onClick={showHint} title="Light the next notes for 2 seconds (shortcut: /)">Hint (/)</button>
+            <label className="inline">
+              <input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} /> Show falling notes
+            </label>
+          </>
+        )}
         <label className="inline">
           <input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Metronome
         </label>
@@ -317,14 +397,20 @@ export function PracticeView(p: Props) {
         </p>
       )}
 
-      <FallingNotes ref={canvas} startNote={p.startNote} keyCount={p.keyCount} />
+      {advanced && (
+        <p className="hint advanced-note">
+          Advanced: nothing lights up ahead of time. A key lights green when you play it correctly and flashes red on screen when
+          it's wrong. Stuck? Press Hint (/) to see the next notes for 2 seconds.
+        </p>
+      )}
+      {(!advanced || showNotes) && <FallingNotes ref={canvas} startNote={p.startNote} keyCount={p.keyCount} />}
       <Keyboard
         startNote={p.startNote}
         keyCount={p.keyCount}
         pressed={p.pressed}
         marks={marks}
-        fingers={new Map([...Object.entries(lesson?.staticFingers ?? {}).map(([k, v]) => [Number(k) + fit.shift, v] as [number, string]), ...fingers])}
-        flash={p.flashOn && lesson?.flash ? new Set(lesson.flash.map((n) => n + fit.shift)) : undefined}
+        fingers={advanced ? fingers : new Map([...Object.entries(lesson?.staticFingers ?? {}).map(([k, v]) => [Number(k) + fit.shift, v] as [number, string]), ...fingers])}
+        flash={!advanced && p.flashOn && lesson?.flash ? new Set(lesson.flash.map((n) => n + fit.shift)) : undefined}
         keyLabels={p.keyLabels}
         onKeyDown={p.onKeyDown}
         onKeyUp={p.onKeyUp}
@@ -333,11 +419,12 @@ export function PracticeView(p: Props) {
       <div className="score-row">
         <span>
           This run: <b>{pct(live.accuracy)}</b> · {live.hits} hit · {live.misses} missed · {live.wrong} wrong
+          {advanced && ` · ${hints} hint${hints === 1 ? '' : 's'}`}
         </span>
         {lastRun && <span className="ok">Last run: {pct(lastRun.accuracy)}</span>}
         {runs.length > 0 && (
           <span className="hint">
-            Recent: {runs.map((r) => `${pct(r.accuracy)} (${r.hands[0].toUpperCase()}, ${r.tempo}%)`).join(' · ')}
+            Recent: {runs.map((r) => `${pct(r.accuracy)} (${r.hands[0].toUpperCase()}, ${r.tempo}%${r.advanced ? ', advanced' : ''})`).join(' · ')}
           </span>
         )}
       </div>
@@ -362,7 +449,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
   );
 }
 
-const LIGHT_COLOR: Record<KeyMark, string> = { R: 'blue', L: 'green', hold: 'blue', preview: 'white', lit: 'white', scale: 'white', root: 'blue' };
+const LIGHT_COLOR: Record<KeyMark, string> = { R: 'blue', L: 'green', hold: 'blue', preview: 'white', lit: 'white', scale: 'white', root: 'blue', ok: 'green', wrong: 'red' };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const clampInt = (s: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(s) || lo)));

@@ -155,3 +155,10 @@ button.rec.on { background: #262a35; border-color: #d6455d; color: #ff8a9a; }
 .lesson-why { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--accent, #6aa0ff); background: rgba(255,255,255,0.03); border-radius: 4px; }
 .lesson-why summary { cursor: pointer; font-weight: 600; }
 .lesson-why p { margin: 6px 0; line-height: 1.45; }
+
+/* Advanced practice: keys light only to confirm a correct note; wrong notes flash red on screen. */
+.key.mark-ok { background: #7ee0a0; }
+.key.black.mark-ok { background: #2fa860; }
+.key.mark-wrong { background: #ff6b78; }
+.key.black.mark-wrong { background: #c43442; }
+.advanced-note { margin: 0; color: var(--warn); }
