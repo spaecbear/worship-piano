@@ -27,7 +27,7 @@ ipcMain.handle('store:save', (_e, name, data) => {
   return true;
 });
 
-const MIDI_PERMISSIONS = new Set(['midi', 'midiSysex']);
+const MIDI_PERMISSIONS = new Set(['clipboard-sanitized-write', 'midi', 'midiSysex']);
 
 function createWindow() {
   const win = new BrowserWindow({

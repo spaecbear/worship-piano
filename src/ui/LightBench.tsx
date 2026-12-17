@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { noteName, noteOff, noteOn, parseHex } from '../midi/messages';
-import type { NoteOnDriver } from '../lights/NoteOnDriver';
+import type { LightProtocol, NoteOnDriver } from '../lights/NoteOnDriver';
 
 interface Props {
   driver: NoteOnDriver;
   startNote: number;
+  keyCount: number;
   connected: boolean;
   send(bytes: number[]): void;
   onLitChange(): void;
 }
 
-export function LightBench({ driver, startNote, connected, send, onLitChange }: Props) {
+export function LightBench({ driver, startNote, keyCount, connected, send, onLitChange }: Props) {
   const [note, setNote] = useState(startNote + 12);
   const [channel, setChannel] = useState(driver.channel);
   const [velocity, setVelocity] = useState(driver.velocity);
+  const [protocol, setProtocol] = useState<LightProtocol>(driver.protocol);
   const [hex, setHex] = useState('90 3C 7F');
   const [error, setError] = useState<string | null>(null);
   const [sweepMs, setSweepMs] = useState(250);
@@ -23,7 +25,12 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
   useEffect(() => {
     driver.channel = channel;
     driver.velocity = velocity;
-  }, [driver, channel, velocity]);
+    if (driver.protocol !== protocol) {
+      driver.clearAll();
+      driver.protocol = protocol;
+      onLitChange();
+    }
+  }, [driver, channel, velocity, protocol]);
 
   useEffect(() => () => stopSweep(), []);
 
@@ -50,7 +57,7 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
     sweepTimer.current = window.setInterval(() => {
       run(() => {
         if (i > 0) driver.clearKey(startNote + i - 1);
-        if (i >= 48) {
+        if (i >= keyCount) {
           stopSweep();
           return;
         }
@@ -74,6 +81,13 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
       {!connected && <p className="warn">Select an output to send messages.</p>}
       <div className="grid">
         <label>
+          Light protocol
+          <select value={protocol} onChange={(e) => setProtocol(e.target.value as LightProtocol)}>
+            <option value="noteon">Note-on (channel + velocity)</option>
+            <option value="poppiano">POP Piano SysEx (PianoProdigy, Vangoa…)</option>
+          </select>
+        </label>
+        <label>
           Key
           <input type="number" min={0} max={127} value={note} onChange={(e) => setNote(Number(e.target.value))} />
           <span className="hint">{noteName(note)}</span>
@@ -92,8 +106,8 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
         </label>
       </div>
       <div className="buttons">
-        <button disabled={!connected} onClick={() => run(() => driver.lightKey(note))}>Note on</button>
-        <button disabled={!connected} onClick={() => run(() => driver.clearKey(note))}>Note off</button>
+        <button disabled={!connected} onClick={() => run(() => driver.lightKey(note))}>Light key</button>
+        <button disabled={!connected} onClick={() => run(() => driver.clearKey(note))}>Unlight key</button>
         <button disabled={!connected} onClick={() => run(() => driver.clearAll())}>Clear all</button>
         <button disabled={!connected} onClick={channelScan} title="Note-on on channels 1–16 for 1.5 s">
           Try all channels
@@ -107,7 +121,7 @@ export function LightBench({ driver, startNote, connected, send, onLitChange }: 
         {sweeping ? (
           <button onClick={() => { stopSweep(); run(() => driver.clearAll()); }}>Stop sweep</button>
         ) : (
-          <button disabled={!connected} onClick={startSweep}>Sweep 48 keys on ch {channel}</button>
+          <button disabled={!connected} onClick={startSweep}>Sweep {keyCount} keys{protocol === 'noteon' ? ` on ch ${channel}` : ''}</button>
         )}
       </div>
       <label>

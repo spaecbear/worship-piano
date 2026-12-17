@@ -2,7 +2,7 @@ import type { ChartLine, ChordSymbol, Hand, Song, SongNote, SongSource } from '.
 
 /** What an importer produces before the user maps tracks to hands. */
 export interface ImportDraft {
-  source: Exclude<SongSource, 'builtin'>;
+  source: Exclude<SongSource, 'builtin' | 'recorded'>;
   title: string;
   bpm: number;
   beatsPerMeasure: number;

@@ -9,10 +9,12 @@ interface Props {
   wantedInputName: string | null;
   wantedOutputName: string | null;
   startNote: number;
+  octaves: number;
   sysexEnabled: boolean;
   onInput(p: PortInfo | null): void;
   onOutput(p: PortInfo | null): void;
   onStartNote(n: number): void;
+  onOctaves(o: number): void;
 }
 
 export function DevicePanel(p: Props) {
@@ -45,6 +47,16 @@ export function DevicePanel(p: Props) {
         <Status connected={!!p.outputId} wanted={p.wantedOutputName} />
       </label>
       <label>
+        Keys
+        <select value={p.octaves} onChange={(e) => p.onOctaves(Number(e.target.value))}>
+          {[2, 3, 4, 5, 6, 7].map((o) => (
+            <option key={o} value={o}>
+              {o} octaves ({o * 12} keys){o === 2 ? ': one GPP-101' : o === 4 ? ': two linked GPP-101s' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         Lowest key
         <select value={p.startNote} onChange={(e) => p.onStartNote(Number(e.target.value))}>
           {Array.from({ length: 8 }, (_, i) => 12 + i * 12).map((n) => (
@@ -56,6 +68,7 @@ export function DevicePanel(p: Props) {
       </label>
       <p className="hint">
         {p.inputs.length} input(s), {p.outputs.length} output(s) found. SysEx {p.sysexEnabled ? 'enabled' : 'not granted'}.
+        Range: {noteName(p.startNote)}–{noteName(p.startNote + p.octaves * 12 - 1)}. Songs and lessons that need more keys are fitted to this range.
         Selection is remembered and reconnects automatically when the keyboard is replugged.
       </p>
     </section>

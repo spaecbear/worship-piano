@@ -8,6 +8,10 @@ export interface RunRecord {
   hands: 'right' | 'left' | 'both';
   mode: 'wait' | 'follow';
   tempo: number; // percent of song tempo
+  /** Played in advanced mode: no lights showing what's next. */
+  advanced?: boolean;
+  /** Hints used during an advanced run. */
+  hints?: number;
 }
 
 export const loadLibrary = async () => (await loadJson<Song[]>('library')) ?? [];

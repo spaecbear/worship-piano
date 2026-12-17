@@ -33,6 +33,12 @@ export function LessonView({ lesson, progress, onLessonRun, onOpen, onBack, ...p
             <li key={i}>{t}</li>
           ))}
         </ol>
+        <details className="lesson-why" open={!p?.passed}>
+          <summary>Why this lesson?</summary>
+          {lesson.why.map((t, i) => (
+            <p key={i}>{t}</p>
+          ))}
+        </details>
         <div className="lesson-progress">
           <span>
             Last {PASS_RUNS} runs:{' '}

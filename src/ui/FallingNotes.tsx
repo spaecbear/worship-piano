@@ -9,6 +9,7 @@ export interface FallingNotesHandle {
 
 interface Props {
   startNote: number;
+  keyCount?: number;
   height?: number;
   pxPerBeat?: number;
 }
@@ -17,11 +18,11 @@ const COLORS = { R: '#5b9dff', L: '#4cc38a' };
 
 /** Canvas of notes falling toward the keyboard. The bottom edge is "now". */
 export const FallingNotes = forwardRef<FallingNotesHandle, Props>(function FallingNotes(
-  { startNote, height = 300, pxPerBeat = 70 },
+  { startNote, keyCount = 48, height = 300, pxPerBeat = 70 },
   ref,
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const layout = keyLayout(startNote);
+  const layout = keyLayout(startNote, keyCount);
 
   useImperativeHandle(ref, () => ({
     draw(engine) {

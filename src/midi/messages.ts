@@ -40,7 +40,13 @@ export function parseHex(text: string): number[] {
 /** Human-readable description of a short MIDI message. */
 export function describe(bytes: ArrayLike<number>): string {
   const status = bytes[0];
-  if (status === 0xf0) return `SysEx (${bytes.length} bytes)`;
+  if (status === 0xf0) {
+    const ascii = Array.from(bytes)
+      .slice(1, -1)
+      .map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '·'))
+      .join('');
+    return `SysEx (${bytes.length} bytes) "${ascii}"`;
+  }
   if (status >= 0xf8) return 'Realtime';
   const type = status & 0xf0;
   const ch = (status & 0x0f) + 1;
